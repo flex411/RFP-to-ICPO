@@ -1,0 +1,762 @@
+{% extends "base.html" %}
+{% block title %}{{ proposal.title }}{% endblock %}
+
+{% block content %}
+{# --- Header --- #}
+<div class="flex items-start justify-between mb-6">
+  <div>
+    <div class="flex items-center gap-3 mb-1">
+      <a href="/proposals" class="text-so-grey-2 hover:text-so-impact text-sm transition">&larr; Proposals</a>
+    </div>
+    <h1 class="text-2xl font-bold text-so-reflex">{{ proposal.title }}</h1>
+    <div class="w-12 h-0.5 bg-so-impact mt-2 mb-2"></div>
+    <div class="flex items-center gap-3 text-sm text-so-grey-1">
+      {% if proposal.client_name %}<span>{{ proposal.client_name }}</span><span class="text-so-grey-4">·</span>{% endif %}
+      {% if proposal.lead_office %}<span>{{ proposal.lead_office.name }}</span><span class="text-so-grey-4">·</span>{% endif %}
+      {% set status_styles = {
+        'draft': 'bg-so-impact/10 text-so-impact',
+        'invited': 'bg-so-peach/10 text-so-peach',
+        'accepted': 'bg-so-mint/10 text-so-mint',
+        'submitted': 'bg-so-green/10 text-so-green',
+        'declined': 'bg-so-grey-2/10 text-so-grey-1',
+        'sent_to_client': 'bg-so-purple-light/10 text-so-purple-dark',
+        'awarded': 'bg-so-green/10 text-so-green',
+        'lost': 'bg-so-grey-2/10 text-so-grey-1',
+        'no_go': 'bg-so-orange/10 text-so-orange'
+      } %}
+      <span class="px-2 py-0.5 rounded text-xs font-medium {{ status_styles.get(proposal.status, '') }}">
+        {{ proposal.status | replace('_', ' ') | title }}
+      </span>
+    </div>
+  </div>
+</div>
+
+{# --- Tabs --- #}
+{% set tabs = [('overview','Overview'),('general_scope','General Scope'),('disciplines','Disciplines'),('fees','Fees'),('exclusions','Exclusions'),('export','Export'),('icpos','ICPOs'),('audit','Audit log')] %}
+<div class="border-b border-gray-200 mb-6">
+  <nav class="flex gap-6 -mb-px">
+    {% for key, label in tabs %}
+    <a href="/proposals/{{ proposal.id }}?tab={{ key }}"
+       class="pb-2 text-sm font-medium border-b-2 transition
+              {% if tab == key %}border-so-impact text-so-impact{% else %}border-transparent text-so-grey-2 hover:text-so-grey-1 hover:border-gray-300{% endif %}">
+      {{ label }}
+    </a>
+    {% endfor %}
+  </nav>
+</div>
+
+{# ==================== OVERVIEW TAB ==================== #}
+{% if tab == 'overview' %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  {# --- Editable details --- #}
+  <div class="lg:col-span-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+      <h2 class="text-lg font-bold text-so-reflex mb-1">Project details</h2>
+      <div class="w-10 h-0.5 bg-so-impact mb-4"></div>
+      <form method="post" action="/proposals/{{ proposal.id }}/edit" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-so-grey-3 mb-1">Title</label>
+          <input type="text" name="title" value="{{ proposal.title }}" required
+                 class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact" />
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="relative" id="client-typeahead-wrap">
+            <label class="block text-xs font-medium text-so-grey-3 mb-1">Client name <span class="text-so-grey-4 font-normal">(type to search or add new)</span></label>
+            <input type="text" name="client_name" id="client-input"
+                   value="{{ proposal.client_name or '' }}"
+                   placeholder="Start typing client name..."
+                   autocomplete="off"
+                   class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact" />
+            <div id="client-suggestions" class="hidden absolute z-10 w-full bg-white border border-gray-200 rounded-lg shadow-lg mt-1 max-h-48 overflow-y-auto"></div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-so-grey-3 mb-1">Project name</label>
+            <input type="text" name="project_name" value="{{ proposal.project_name or '' }}"
+                   class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-so-grey-3 mb-1">Description <span class="text-so-grey-4 font-normal">(one line per bullet — exports as a bulleted list)</span></label>
+          <div class="space-y-0 border border-gray-200 rounded-lg p-2" id="desc-list">
+            {% set desc_lines = (proposal.project_description or '').split('\n') %}
+            {% for line in desc_lines %}
+            {% if line.strip() %}
+            <div class="flex items-center gap-2 group border-b border-gray-50 py-1 desc-line">
+              <div class="flex gap-0.5">
+                <button type="button" onclick="descMoveUp(this)" class="text-so-grey-4 hover:text-so-impact text-[10px] leading-none">&uarr;</button>
+                <button type="button" onclick="descMoveDown(this)" class="text-so-grey-4 hover:text-so-impact text-[10px] leading-none">&darr;</button>
+              </div>
+              <textarea name="desc_lines" rows="1"
+                        class="desc-auto-resize flex-1 border-0 border-b border-transparent hover:border-gray-200 focus:border-so-impact bg-transparent px-1 py-1.5 text-sm focus:outline-none focus:ring-0 transition resize-none overflow-hidden"
+              >{{ line.strip() }}</textarea>
+              <button type="button" onclick="this.closest('.desc-line').remove()"
+                      class="text-so-grey-4 hover:text-red-500 text-sm leading-none opacity-0 group-hover:opacity-100 transition">&times;</button>
+            </div>
+            {% endif %}
+            {% endfor %}
+          </div>
+          <button type="button" onclick="addDescLine()"
+                  class="text-xs text-so-impact hover:text-so-reflex font-medium transition mt-1">+ Add line</button>
+          {# Hidden field assembled by JS on form submit #}
+          <input type="hidden" name="project_description" id="desc-hidden" value="" />
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-so-grey-3 mb-1">Lead office</label>
+            <select name="lead_office_id"
+                    class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact">
+              <option value="">— None —</option>
+              {% for o in offices %}
+              <option value="{{ o.id }}" {% if proposal.lead_office_id == o.id %}selected{% endif %}>
+                {{ o.name }}{% if o.code %} ({{ o.code }}){% endif %}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-so-grey-3 mb-1">Lead contact</label>
+            <select name="lead_contact_id"
+                    class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact">
+              <option value="">— None —</option>
+              {# Users loaded from proposal's existing data context #}
+            </select>
+          </div>
+        </div>
+        <button type="submit"
+                class="px-4 py-2 bg-so-impact hover:bg-so-reflex text-white text-sm font-medium rounded-lg transition">
+          Save changes
+        </button>
+      </form>
+    </div>
+  </div>
+
+  {# --- Sidebar: Status + disciplines summary --- #}
+  <div class="space-y-4">
+    {# Status changer #}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+      <h3 class="text-sm font-bold text-so-reflex mb-3">Status</h3>
+      <span class="inline-block px-2 py-0.5 rounded text-xs font-medium mb-3 {{ status_styles.get(proposal.status, '') }}">
+        {{ proposal.status | replace('_', ' ') | title }}
+      </span>
+      <form method="post" action="/proposals/{{ proposal.id }}/status" class="flex flex-col gap-2" id="status-form">
+        <select name="status" id="status-select"
+                class="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40"
+                onchange="toggleAwardedFields()">
+          {% for val, label in [('draft','Draft'),('sent_to_client','Sent to client'),('awarded','Awarded'),('lost','Lost'),('no_go','No-go')] %}
+          <option value="{{ val }}" {% if proposal.status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+
+        {# Awarded extra fields (hidden by default) #}
+        <div id="awarded-fields" class="space-y-2 hidden">
+          <div>
+            <label class="block text-xs font-medium text-so-grey-3 mb-0.5">Contracted fee ($)</label>
+            <input type="text" name="contracted_fee" placeholder="e.g. 150000"
+                   class="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-so-grey-3 mb-0.5">Award date</label>
+            <input type="date" name="award_date"
+                   class="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-so-grey-3 mb-0.5">Notes</label>
+            <textarea name="award_notes" rows="2"
+                      class="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40"
+                      placeholder="Optional notes..."></textarea>
+          </div>
+        </div>
+
+        <button type="submit"
+                class="px-3 py-1.5 bg-so-impact hover:bg-so-reflex text-white text-xs font-medium rounded-lg transition">
+          Update status
+        </button>
+      </form>
+      <script>
+        function toggleAwardedFields() {
+          var sel = document.getElementById('status-select');
+          var fields = document.getElementById('awarded-fields');
+          fields.classList.toggle('hidden', sel.value !== 'awarded');
+        }
+        toggleAwardedFields();
+      </script>
+    </div>
+
+    {# Marketing view link #}
+    {% if proposal.status in ('sent_to_client', 'awarded') and user_role in ('marketing', 'admin') %}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+      <h3 class="text-sm font-bold text-so-reflex mb-2">Marketing</h3>
+      <a href="/proposals/{{ proposal.id }}/marketing"
+         class="text-xs text-so-impact hover:text-so-reflex font-medium transition">
+        View marketing data card &rarr;
+      </a>
+    </div>
+    {% endif %}
+
+    {# Accounting view link #}
+    {% if proposal.status == 'awarded' and user_role in ('accounting', 'admin') %}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+      <h3 class="text-sm font-bold text-so-reflex mb-2">Accounting</h3>
+      <a href="/proposals/{{ proposal.id }}/accounting"
+         class="text-xs text-so-impact hover:text-so-reflex font-medium transition">
+        View accounting data card &rarr;
+      </a>
+    </div>
+    {% endif %}
+
+    {# Disciplines summary #}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+      <h3 class="text-sm font-bold text-so-reflex mb-3">Disciplines</h3>
+      {% if proposal.discipline_sections %}
+        {% for ds in proposal.discipline_sections %}
+        <div class="flex items-center justify-between py-1.5 {% if not loop.last %}border-b border-gray-50{% endif %}">
+          <div class="text-sm">
+            <span class="font-medium text-so-black">{{ ds.discipline }}</span>
+            <span class="text-so-grey-3 text-xs ml-1">{{ ds.office.name if ds.office else '' }}</span>
+          </div>
+          <span class="px-2 py-0.5 rounded text-xs font-medium {{ status_styles.get(ds.status, '') }}">
+            {{ ds.status | title }}
+          </span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="text-sm text-so-grey-2">No disciplines invited yet.</p>
+      {% endif %}
+      <a href="/proposals/{{ proposal.id }}?tab=disciplines"
+         class="inline-block mt-3 text-xs text-so-impact hover:text-so-reflex transition">
+        Manage disciplines &rarr;
+      </a>
+    </div>
+
+    {# Delete #}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+      <h3 class="text-sm font-bold text-red-600 mb-2">Danger zone</h3>
+      <form method="post" action="/proposals/{{ proposal.id }}/delete"
+            onsubmit="return confirm('Delete this proposal? This cannot be undone.')">
+        <button type="submit"
+                class="px-3 py-1.5 border border-red-300 text-red-600 hover:bg-red-50 text-xs font-medium rounded-lg transition">
+          Delete proposal
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+{# ==================== GENERAL SCOPE TAB ==================== #}
+{% elif tab == 'general_scope' %}
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+  <h2 class="text-lg font-bold text-so-reflex mb-1">General Scope</h2>
+  <div class="w-10 h-0.5 bg-so-impact mb-2"></div>
+  <p class="text-xs text-so-grey-3 mb-4">Shared scope lines that appear before discipline-specific scope in exports. Each line becomes a bullet point.</p>
+
+  <form method="post" action="/proposals/{{ proposal.id }}/general-scope">
+    <div class="space-y-0" id="general-scope-list">
+      {% for line in proposal.general_scope_lines %}
+      <div class="flex items-center gap-2 group border-b border-gray-50 py-1" data-idx="{{ loop.index0 }}">
+        <span class="text-so-grey-4 text-xs cursor-grab select-none">&#x2630;</span>
+        <div class="flex gap-0.5">
+          <button type="button" onclick="gsMove(this,-1)" class="text-so-grey-4 hover:text-so-impact text-[10px] leading-none">&uarr;</button>
+          <button type="button" onclick="gsMove(this,1)" class="text-so-grey-4 hover:text-so-impact text-[10px] leading-none">&darr;</button>
+        </div>
+        <textarea name="scope_lines" rows="1"
+                  class="gs-auto-resize flex-1 border-0 border-b border-transparent hover:border-gray-200 focus:border-so-impact bg-transparent px-1 py-1.5 text-sm focus:outline-none focus:ring-0 transition resize-none overflow-hidden"
+        >{{ line.body_text }}</textarea>
+        <button type="button" onclick="this.closest('[data-idx]').remove()"
+                class="text-so-grey-4 hover:text-red-500 text-sm leading-none opacity-0 group-hover:opacity-100 transition"
+                title="Remove line">&times;</button>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="flex items-center gap-3 mt-3 pt-2 border-t border-gray-100">
+      <button type="button" onclick="gsAddLine()"
+              class="text-xs text-so-impact hover:text-so-reflex font-medium transition">+ Add new line</button>
+      <div class="flex-1"></div>
+      <button type="submit"
+              class="px-4 py-2 bg-so-impact hover:bg-so-reflex text-white text-sm font-medium rounded-lg transition">
+        Save scope
+      </button>
+    </div>
+  </form>
+</div>
+
+<script>
+function gsAutoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
+}
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.gs-auto-resize').forEach(function(ta) {
+    gsAutoResize(ta);
+    ta.addEventListener('input', function() { gsAutoResize(this); });
+  });
+});
+
+function gsMove(btn, dir) {
+  var item = btn.closest('[data-idx]');
+  var sibling = dir === -1 ? item.previousElementSibling : item.nextElementSibling;
+  if (sibling && sibling.hasAttribute('data-idx')) {
+    if (dir === -1) item.parentNode.insertBefore(item, sibling);
+    else item.parentNode.insertBefore(sibling, item);
+  }
+}
+
+function gsAddLine() {
+  var list = document.getElementById('general-scope-list');
+  var div = document.createElement('div');
+  div.className = 'flex items-center gap-2 group border-b border-gray-50 py-1';
+  div.setAttribute('data-idx', Date.now());
+  div.innerHTML = '<span class="text-so-grey-4 text-xs cursor-grab select-none">&#x2630;</span>' +
+    '<div class="flex gap-0.5">' +
+    '<button type="button" onclick="gsMove(this,-1)" class="text-so-grey-4 hover:text-so-impact text-[10px] leading-none">&uarr;</button>' +
+    '<button type="button" onclick="gsMove(this,1)" class="text-so-grey-4 hover:text-so-impact text-[10px] leading-none">&darr;</button>' +
+    '</div>' +
+    '<textarea name="scope_lines" rows="1" placeholder="Enter scope line..." ' +
+    'class="gs-auto-resize flex-1 border-0 border-b border-transparent hover:border-gray-200 focus:border-so-impact bg-transparent px-1 py-1.5 text-sm focus:outline-none focus:ring-0 transition resize-none overflow-hidden"></textarea>' +
+    '<button type="button" onclick="this.closest(\'[data-idx]\').remove()" ' +
+    'class="text-so-grey-4 hover:text-red-500 text-sm leading-none opacity-0 group-hover:opacity-100 transition" title="Remove line">&times;</button>';
+  list.appendChild(div);
+  var ta = div.querySelector('textarea');
+  ta.addEventListener('input', function() { gsAutoResize(this); });
+  ta.focus();
+}
+</script>
+
+{# ==================== DISCIPLINES TAB ==================== #}
+{% elif tab == 'disciplines' %}
+<div class="space-y-6">
+  {# Invite form #}
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+    <h2 class="text-lg font-bold text-so-reflex mb-1">Invite office to a discipline</h2>
+    <div class="w-10 h-0.5 bg-so-impact mb-4"></div>
+    <form method="post" action="/proposals/{{ proposal.id }}/disciplines/invite" class="flex flex-wrap gap-3 items-end">
+      <div>
+        <label class="block text-xs font-medium text-so-grey-3 mb-1">Office</label>
+        <select name="office_id" required
+                class="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact">
+          <option value="">— Select —</option>
+          {% for o in offices %}
+          <option value="{{ o.id }}">{{ o.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-so-grey-3 mb-1">Discipline</label>
+        <select name="discipline" required
+                class="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact">
+          <option value="">— Select —</option>
+          {% for d in disciplines_list %}
+          <option value="{{ d }}">{{ d }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit"
+              class="px-4 py-2 bg-so-impact hover:bg-so-reflex text-white text-sm font-medium rounded-lg transition">
+        Send invitation
+      </button>
+    </form>
+  </div>
+
+  {# Discipline section cards #}
+  {% if proposal.discipline_sections %}
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    {% for ds in proposal.discipline_sections %}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-bold text-so-reflex">{{ ds.discipline }}</h3>
+        <span class="px-2 py-0.5 rounded text-xs font-medium {{ status_styles.get(ds.status, '') }}">
+          {{ ds.status | title }}
+        </span>
+      </div>
+      <p class="text-sm text-so-grey-1 mb-1">{{ ds.office.name if ds.office else 'No office' }}</p>
+      {% if ds.office and ds.office.contact_email %}
+      <p class="text-xs text-so-grey-3">{{ ds.office.contact_email }}</p>
+      {% endif %}
+
+      <div class="flex gap-2 mt-4">
+        {% if ds.status == 'invited' %}
+        <form method="post" action="/disciplines/{{ ds.id }}/accept">
+          <button class="px-3 py-1 bg-so-green/10 text-so-green text-xs font-medium rounded-lg hover:bg-so-green/20 transition">
+            Accept
+          </button>
+        </form>
+        <form method="post" action="/disciplines/{{ ds.id }}/decline">
+          <button class="px-3 py-1 bg-so-grey-2/10 text-so-grey-1 text-xs font-medium rounded-lg hover:bg-so-grey-2/20 transition">
+            Decline
+          </button>
+        </form>
+        {% endif %}
+        {% if ds.status in ('accepted', 'submitted') %}
+        <a href="/disciplines/{{ ds.id }}/edit"
+           class="px-3 py-1 bg-so-impact/10 text-so-impact text-xs font-medium rounded-lg hover:bg-so-impact/20 transition">
+          Edit section
+        </a>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center text-so-grey-2">
+    <p class="text-lg mb-1">No disciplines yet</p>
+    <p class="text-sm">Invite an office above to get started.</p>
+  </div>
+  {% endif %}
+</div>
+
+{# ==================== FEES TAB ==================== #}
+{% elif tab == 'fees' %}
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+  <h2 class="text-lg font-bold text-so-reflex mb-1">Fee summary</h2>
+  <div class="w-10 h-0.5 bg-so-impact mb-4"></div>
+
+  {% if fee_sections %}
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="border-b border-gray-200 text-left text-xs text-so-grey-3 uppercase tracking-wide">
+          <th class="px-4 py-2">Discipline</th>
+          <th class="px-4 py-2">Office</th>
+          <th class="px-4 py-2">Format</th>
+          <th class="px-4 py-2 text-right">SD</th>
+          <th class="px-4 py-2 text-right">DD</th>
+          <th class="px-4 py-2 text-right">CD</th>
+          <th class="px-4 py-2 text-right">CA</th>
+          <th class="px-4 py-2 text-right">Comm</th>
+          <th class="px-4 py-2 text-right">Total</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-50">
+        {% set ns = namespace(grand_total=0) %}
+        {% for s in fee_sections %}
+          {% set fd = s.fee_data|parse_json %}
+          {% set row_total = 0 %}
+          {% if s.fee_format == 'phase_breakdown' %}
+            {% set phases = fd.get('phases', fd) %}
+            {% set sd = phases.get('SD', phases.get('sd', 0))|float %}
+            {% set dd = phases.get('DD', phases.get('dd', 0))|float %}
+            {% set cd = phases.get('CD', phases.get('cd', 0))|float %}
+            {% set ca = phases.get('CA', phases.get('ca', 0))|float %}
+            {% set comm = phases.get('Comm', phases.get('comm', 0))|float %}
+            {% set row_total = sd + dd + cd + ca + comm %}
+          {% elif s.fee_format == 'total_only' %}
+            {% set row_total = fd.get('total',0)|float %}
+          {% elif s.fee_format == 'lump_sum' %}
+            {% set row_total = fd.get('amount',0)|float %}
+          {% endif %}
+          {% set ns.grand_total = ns.grand_total + row_total %}
+          <tr>
+            <td class="px-4 py-2 font-medium">{{ s.discipline }}</td>
+            <td class="px-4 py-2 text-so-grey-1">{{ s.office.name if s.office else '—' }}</td>
+            <td class="px-4 py-2 text-so-grey-3 text-xs">{{ s.fee_format | replace('_',' ') | title }}</td>
+            {% if s.fee_format == 'phase_breakdown' %}
+              {% set phases = fd.get('phases', fd) %}
+              <td class="px-4 py-2 text-right">${{ '{:,.0f}'.format(phases.get('SD', phases.get('sd',0))|float) }}</td>
+              <td class="px-4 py-2 text-right">${{ '{:,.0f}'.format(phases.get('DD', phases.get('dd',0))|float) }}</td>
+              <td class="px-4 py-2 text-right">${{ '{:,.0f}'.format(phases.get('CD', phases.get('cd',0))|float) }}</td>
+              <td class="px-4 py-2 text-right">${{ '{:,.0f}'.format(phases.get('CA', phases.get('ca',0))|float) }}</td>
+              <td class="px-4 py-2 text-right">${{ '{:,.0f}'.format(phases.get('Comm', phases.get('comm',0))|float) }}</td>
+            {% else %}
+              <td class="px-4 py-2 text-right text-so-grey-3" colspan="5">
+                {% if s.fee_format == 'lump_sum' %}Lump sum{% else %}Total only{% endif %}
+              </td>
+            {% endif %}
+            <td class="px-4 py-2 text-right font-medium">${{ '{:,.0f}'.format(row_total) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="border-t-2 border-so-reflex">
+          <td colspan="8" class="px-4 py-2 font-bold text-so-reflex text-right">Grand total</td>
+          <td class="px-4 py-2 text-right font-bold text-so-reflex">${{ '{:,.0f}'.format(ns.grand_total) }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-sm text-so-grey-2">No submitted fee data yet. Fees appear here once discipline sections are submitted.</p>
+  {% endif %}
+</div>
+
+{# ==================== EXCLUSIONS TAB ==================== #}
+{% elif tab == 'exclusions' %}
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+  <h2 class="text-lg font-bold text-so-reflex mb-1">Exclusions</h2>
+  <div class="w-10 h-0.5 bg-so-impact mb-4"></div>
+
+  {% if exclusion_sections %}
+    {% for s in exclusion_sections %}
+    <div class="mb-5 {% if not loop.last %}pb-5 border-b border-gray-100{% endif %}">
+      <h3 class="text-sm font-bold text-so-reflex mb-2">{{ s.discipline }} — {{ s.office.name if s.office else '' }}</h3>
+      <ul class="list-disc list-inside text-sm text-so-grey-1 space-y-1">
+        {% for ex in s.exclusions|parse_json %}
+        <li>{{ ex }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  {% else %}
+  <p class="text-sm text-so-grey-2">No exclusions recorded yet.</p>
+  {% endif %}
+</div>
+
+{# ==================== EXPORT TAB ==================== #}
+{% elif tab == 'export' %}
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 text-center">
+  <h2 class="text-lg font-bold text-so-reflex mb-1">Export proposal</h2>
+  <div class="w-10 h-0.5 bg-so-impact mx-auto mb-6"></div>
+
+  {# Check discipline completion status #}
+  {% set all_sections = proposal.discipline_sections %}
+  {% set submitted_sections = all_sections | selectattr('status', 'equalto', 'submitted') | list %}
+  {% set invited_sections = all_sections | selectattr('status', 'equalto', 'invited') | list %}
+  {% set accepted_sections = all_sections | selectattr('status', 'equalto', 'accepted') | list %}
+  {% set declined_sections = all_sections | selectattr('status', 'equalto', 'declined') | list %}
+
+  {% if all_sections | length == 0 %}
+  <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4 text-left">
+    <div class="flex items-center gap-2 text-amber-700 font-medium text-sm mb-1">⚠️ No disciplines added</div>
+    <p class="text-xs text-amber-600">Add and invite disciplines before exporting.</p>
+  </div>
+  {% elif submitted_sections | length < all_sections | length %}
+  <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4 text-left">
+    <div class="flex items-center gap-2 text-amber-700 font-medium text-sm mb-1">⚠️ Not all disciplines are complete</div>
+    <p class="text-xs text-amber-600 mb-2">{{ submitted_sections | length }} of {{ all_sections | length }} disciplines submitted. Export will only include submitted sections.</p>
+    <div class="text-xs space-y-0.5">
+      {% for s in all_sections %}
+      <div class="flex items-center gap-2">
+        {% if s.status == 'submitted' %}
+          <span class="text-green-600">✓</span>
+        {% elif s.status == 'declined' %}
+          <span class="text-red-500">✗</span>
+        {% else %}
+          <span class="text-amber-500">○</span>
+        {% endif %}
+        <span class="text-so-grey-1">{{ s.discipline }}</span>
+        <span class="text-so-grey-3">({{ s.status }})</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="bg-green-50 border border-green-200 rounded-lg p-4 mb-4 text-left">
+    <div class="flex items-center gap-2 text-green-700 font-medium text-sm">✓ All {{ all_sections | length }} disciplines submitted — ready to export</div>
+  </div>
+  {% endif %}
+
+  <p class="text-sm text-so-grey-2 mb-4">Generate a formatted DOCX from the master template with all scope, fee, and exclusion data merged.</p>
+  <a href="/proposals/{{ proposal.id }}/export/docx"
+     class="inline-flex items-center px-5 py-2 bg-so-impact hover:bg-so-reflex text-white text-sm font-medium rounded-lg transition">
+    Export DOCX
+  </a>
+</div>
+
+{# ==================== ICPOS TAB ==================== #}
+{% elif tab == 'icpos' %}
+<div class="space-y-6">
+  <div class="flex items-center justify-between">
+    <div>
+      <h2 class="text-lg font-bold text-so-reflex mb-1">Intercompany Purchase Orders</h2>
+      <div class="w-10 h-0.5 bg-so-impact mb-4"></div>
+    </div>
+    {% if proposal.status == 'awarded' %}
+    <form method="post" action="/proposals/{{ proposal.id }}/icpos/generate">
+      <button class="px-4 py-2 bg-so-impact hover:bg-so-reflex text-white text-sm font-medium rounded-lg transition">
+        {% if proposal.icpos %}Regenerate{% else %}Generate{% endif %} ICPOs
+      </button>
+    </form>
+    {% endif %}
+  </div>
+
+  {% if proposal.icpos %}
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="border-b border-gray-200 text-left text-xs text-so-grey-3 uppercase tracking-wide">
+          <th class="px-4 py-3">Sub-office</th>
+          <th class="px-4 py-3">Fee</th>
+          <th class="px-4 py-3">Status</th>
+          <th class="px-4 py-3">Signed by</th>
+          <th class="px-4 py-3"></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-50">
+        {% for icpo in proposal.icpos %}
+        <tr>
+          <td class="px-4 py-3 font-medium">{{ icpo.sub_office.name if icpo.sub_office else '—' }}</td>
+          <td class="px-4 py-3">${{ '{:,.0f}'.format(icpo.fee_amount|float) if icpo.fee_amount else '—' }}</td>
+          <td class="px-4 py-3">
+            {% set icpo_styles = {
+              'pending': 'bg-so-peach/10 text-so-peach',
+              'accepted': 'bg-so-impact/10 text-so-impact',
+              'signed': 'bg-so-green/10 text-so-green',
+              'rejected': 'bg-so-orange/10 text-so-orange',
+            } %}
+            <span class="px-2 py-0.5 rounded text-xs font-medium {{ icpo_styles.get(icpo.status, '') }}">
+              {{ icpo.status | title }}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-so-grey-1 text-xs">{{ icpo.signed_by or '—' }}</td>
+          <td class="px-4 py-3">
+            <a href="/icpo/{{ icpo.id }}/review"
+               class="text-xs text-so-impact hover:text-so-reflex font-medium transition">Review &rarr;</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center text-so-grey-2">
+    {% if proposal.status == 'awarded' %}
+    <p class="text-lg mb-1">No ICPOs generated yet</p>
+    <p class="text-sm">Click "Generate ICPOs" to create purchase orders for sub-offices.</p>
+    {% else %}
+    <p class="text-lg mb-1">ICPOs not available</p>
+    <p class="text-sm">ICPOs can be generated once the proposal is awarded.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{# ==================== AUDIT LOG TAB ==================== #}
+{% elif tab == 'audit' %}
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+  <h2 class="text-lg font-bold text-so-reflex mb-1">Audit log</h2>
+  <div class="w-10 h-0.5 bg-so-impact mb-4"></div>
+
+  {% if audit_logs %}
+  <table class="w-full text-sm">
+    <thead>
+      <tr class="border-b border-gray-200 text-left text-xs text-so-grey-3 uppercase tracking-wide">
+        <th class="px-4 py-2">Timestamp</th>
+        <th class="px-4 py-2">User</th>
+        <th class="px-4 py-2">Action</th>
+        <th class="px-4 py-2">Details</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-50">
+      {% for log in audit_logs %}
+      <tr>
+        <td class="px-4 py-2 text-so-grey-2 text-xs whitespace-nowrap">
+          {{ log.created_at.strftime('%Y-%m-%d %H:%M') if log.created_at else '—' }}
+        </td>
+        <td class="px-4 py-2">{{ log.user.name if log.user else '—' }}</td>
+        <td class="px-4 py-2 font-medium">{{ log.action | replace('_', ' ') | title }}</td>
+        <td class="px-4 py-2 text-so-grey-3 text-xs">
+          {% if log.details %}
+            {% set parsed = log.details|parse_json %}
+            {% if parsed is mapping %}
+              {% for k, v in parsed.items() %}
+              <span class="mr-2">{{ k }}: {{ v }}</span>
+              {% endfor %}
+            {% else %}
+              {{ log.details }}
+            {% endif %}
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="text-sm text-so-grey-2">No audit entries yet.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<script>
+// Client typeahead
+(function() {
+  const input = document.getElementById('client-input');
+  const suggestions = document.getElementById('client-suggestions');
+  if (!input || !suggestions) return;
+
+  let debounceTimer;
+  input.addEventListener('input', function() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => fetchClients(this.value), 200);
+  });
+  input.addEventListener('focus', function() {
+    if (this.value.length >= 1) fetchClients(this.value);
+  });
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('#client-typeahead-wrap')) suggestions.classList.add('hidden');
+  });
+
+  function fetchClients(q) {
+    fetch('/proposals/api/clients/search?q=' + encodeURIComponent(q))
+      .then(r => r.json())
+      .then(names => {
+        if (!names.length && !q.trim()) { suggestions.classList.add('hidden'); return; }
+        let html = names.map(n =>
+          `<div class="px-3 py-2 text-sm hover:bg-so-impact/10 cursor-pointer transition" onclick="selectClient(this)">${n}</div>`
+        ).join('');
+        if (q.trim() && !names.map(n => n.toLowerCase()).includes(q.trim().toLowerCase())) {
+          html += `<div class="px-3 py-2 text-sm text-so-impact font-medium hover:bg-so-impact/10 cursor-pointer transition border-t border-gray-100" onclick="selectClient(this)">+ Add "${q.trim()}"</div>`;
+        }
+        suggestions.innerHTML = html;
+        suggestions.classList.remove('hidden');
+      });
+  }
+})();
+function selectClient(el) {
+  const text = el.textContent.trim().replace(/^\+ Add "/, '').replace(/"$/, '');
+  document.getElementById('client-input').value = text;
+  document.getElementById('client-suggestions').classList.add('hidden');
+}
+
+const editForm = document.querySelector('form[action$="/edit"]');
+if (editForm) {
+  editForm.addEventListener('submit', function(e) {
+    // Assemble description lines into hidden field
+    const lines = document.querySelectorAll('#desc-list textarea[name="desc_lines"]');
+    const combined = Array.from(lines).map(ta => ta.value.trim()).filter(v => v).join('\n');
+    document.getElementById('desc-hidden').value = combined;
+    // Remove individual textarea names so they don't submit
+    lines.forEach(ta => ta.removeAttribute('name'));
+  });
+}
+
+// Description line editor
+function descAutoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
+}
+function descMoveUp(btn) {
+  const item = btn.closest('.desc-line');
+  const prev = item.previousElementSibling;
+  if (prev && prev.classList.contains('desc-line')) item.parentNode.insertBefore(item, prev);
+}
+function descMoveDown(btn) {
+  const item = btn.closest('.desc-line');
+  const next = item.nextElementSibling;
+  if (next && next.classList.contains('desc-line')) item.parentNode.insertBefore(next, item);
+}
+function addDescLine() {
+  const list = document.getElementById('desc-list');
+  const div = document.createElement('div');
+  div.className = 'flex items-center gap-2 group border-b border-gray-50 py-1 desc-line';
+  div.innerHTML = `
+    <div class="flex gap-0.5">
+      <button type="button" onclick="descMoveUp(this)" class="text-so-grey-4 hover:text-so-impact text-[10px] leading-none">&uarr;</button>
+      <button type="button" onclick="descMoveDown(this)" class="text-so-grey-4 hover:text-so-impact text-[10px] leading-none">&darr;</button>
+    </div>
+    <textarea name="desc_lines" rows="1" placeholder="Enter description line..."
+              class="desc-auto-resize flex-1 border-0 border-b border-transparent hover:border-gray-200 focus:border-so-impact bg-transparent px-1 py-1.5 text-sm focus:outline-none focus:ring-0 transition resize-none overflow-hidden"></textarea>
+    <button type="button" onclick="this.closest('.desc-line').remove()"
+            class="text-so-grey-4 hover:text-red-500 text-sm leading-none opacity-0 group-hover:opacity-100 transition">&times;</button>
+  `;
+  list.appendChild(div);
+  const ta = div.querySelector('textarea');
+  ta.addEventListener('input', function() { descAutoResize(this); });
+  ta.focus();
+}
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.desc-auto-resize').forEach(function(ta) {
+    descAutoResize(ta);
+    ta.addEventListener('input', function() { descAutoResize(this); });
+  });
+});
+</script>
+{% endblock %}

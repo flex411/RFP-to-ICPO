@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}New proposal{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+  <h1 class="text-2xl font-bold text-so-reflex mb-1">New proposal</h1>
+  <div class="w-12 h-0.5 bg-so-impact mt-2 mb-6"></div>
+
+  <form method="post" action="/proposals" class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-5">
+    <div>
+      <label class="block text-sm font-medium text-so-grey-1 mb-1">Title *</label>
+      <input type="text" name="title" required
+             class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact" />
+    </div>
+
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-so-grey-1 mb-1">Client name <span class="text-so-grey-4 font-normal text-xs">(type to search or add new)</span></label>
+        <div class="relative" id="new-client-typeahead-wrap">
+          <input type="text" name="client_name" id="new-client-input"
+                 placeholder="Start typing client name..."
+                 autocomplete="off"
+                 class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact" />
+          <div id="new-client-suggestions" class="hidden absolute z-10 w-full bg-white border border-gray-200 rounded-lg shadow-lg mt-1 max-h-48 overflow-y-auto"></div>
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-so-grey-1 mb-1">Project name</label>
+        <input type="text" name="project_name"
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact" />
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium text-so-grey-1 mb-1">Project description</label>
+      <textarea name="project_description" rows="3"
+                class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact"></textarea>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-so-grey-1 mb-1">Lead office</label>
+        <select name="lead_office_id"
+                class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact">
+          <option value="">— Select office —</option>
+          {% for o in offices %}
+          <option value="{{ o.id }}">{{ o.name }}{% if o.code %} ({{ o.code }}){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-so-grey-1 mb-1">Lead contact</label>
+        <select name="lead_contact_id"
+                class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact">
+          <option value="">— Select contact —</option>
+          {% for u in users %}
+          <option value="{{ u.id }}">{{ u.name }} ({{ u.email }})</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="flex gap-3 pt-2">
+      <button type="submit"
+              class="px-5 py-2 bg-so-impact hover:bg-so-reflex text-white text-sm font-medium rounded-lg transition">
+        Create proposal
+      </button>
+      <a href="/proposals" class="px-5 py-2 text-so-grey-1 hover:text-so-reflex text-sm transition">Cancel</a>
+    </div>
+  </form>
+</div>
+
+<script>
+(function() {
+  const input = document.getElementById('new-client-input');
+  const suggestions = document.getElementById('new-client-suggestions');
+  if (!input || !suggestions) return;
+
+  let debounceTimer;
+  input.addEventListener('input', function() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => fetchClients(this.value), 200);
+  });
+  input.addEventListener('focus', function() {
+    if (this.value.length >= 1) fetchClients(this.value);
+  });
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('#new-client-typeahead-wrap')) suggestions.classList.add('hidden');
+  });
+
+  function fetchClients(q) {
+    fetch('/proposals/api/clients/search?q=' + encodeURIComponent(q))
+      .then(r => r.json())
+      .then(names => {
+        if (!names.length && !q.trim()) { suggestions.classList.add('hidden'); return; }
+        let html = names.map(n =>
+          `<div class="px-3 py-2 text-sm hover:bg-so-impact/10 cursor-pointer transition" onclick="this.closest('.relative').querySelector('input').value='${n.replace(/'/g,"\\'")}';document.getElementById('new-client-suggestions').classList.add('hidden')">${n}</div>`
+        ).join('');
+        if (q.trim() && !names.map(n => n.toLowerCase()).includes(q.trim().toLowerCase())) {
+          html += `<div class="px-3 py-2 text-sm text-so-impact font-medium hover:bg-so-impact/10 cursor-pointer transition border-t border-gray-100" onclick="document.getElementById('new-client-input').value='${q.trim().replace(/'/g,"\\'")}';document.getElementById('new-client-suggestions').classList.add('hidden')">+ Add "${q.trim()}"</div>`;
+        }
+        suggestions.innerHTML = html;
+        suggestions.classList.remove('hidden');
+      });
+  }
+})();
+</script>
+{% endblock %}

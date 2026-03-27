@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-center min-h-[75vh]">
+  <div class="w-full max-w-sm">
+    <!-- Logo card -->
+    <div class="text-center mb-8">
+      <img src="/static/images/logo-stacked.png" alt="Salas O'Brien" class="h-16 mx-auto mb-4" />
+      <div class="w-12 h-0.5 bg-so-impact mx-auto mb-3"></div>
+      <h1 class="text-xl font-bold text-so-reflex">ICPO</h1>
+      <p class="text-so-grey-1 text-sm">Proposal Collaboration Platform</p>
+    </div>
+
+    <!-- Login form -->
+    <div class="bg-white shadow-lg rounded-xl p-8 border border-gray-100">
+      {% if error %}
+      <div class="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-2 mb-4 text-sm">
+        {{ error }}
+      </div>
+      {% endif %}
+
+      <form method="post" action="/login" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-so-black mb-1" for="email">Email</label>
+          <input
+            id="email" name="email" type="email" required autocomplete="email"
+            class="w-full border border-so-grey-5 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact focus:border-so-impact transition"
+            placeholder="you@salasobrien.com"
+          />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-so-black mb-1" for="password">Password</label>
+          <input
+            id="password" name="password" type="password" required autocomplete="current-password"
+            class="w-full border border-so-grey-5 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact focus:border-so-impact transition"
+            placeholder="••••••••"
+          />
+        </div>
+        <button
+          type="submit"
+          class="w-full bg-so-impact hover:bg-so-reflex text-white font-bold py-2.5 rounded-lg text-sm transition-all duration-200 shadow-md hover:shadow-lg"
+        >
+          Sign in
+        </button>
+      </form>
+    </div>
+
+    <p class="text-center text-xs text-so-grey-4 mt-6">Engineered for Impact®</p>
+  </div>
+</div>
+{% endblock %}

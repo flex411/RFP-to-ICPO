@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}ICPO Review — {{ icpo.proposal.project_name or icpo.proposal.title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+
+  <div class="flex items-center gap-3 mb-4">
+    <a href="/proposals/{{ icpo.proposal_id }}/icpos" class="text-so-grey-2 hover:text-so-impact text-sm transition">&larr; All ICPOs</a>
+  </div>
+
+  {# ICPO Document #}
+  <div class="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden">
+
+    {# Header bar #}
+    <div class="bg-so-reflex px-8 py-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-lg font-bold text-white">Intercompany Purchase Order</h1>
+          <p class="text-so-impact text-sm mt-0.5">Salas O'Brien</p>
+        </div>
+        {% set icpo_styles = {
+          'pending': 'bg-so-peach/20 text-so-peach',
+          'accepted': 'bg-so-impact/20 text-so-impact',
+          'signed': 'bg-so-green/20 text-so-green',
+          'rejected': 'bg-so-orange/20 text-so-orange',
+        } %}
+        <span class="px-3 py-1 rounded-lg text-sm font-bold {{ icpo_styles.get(icpo.status, '') }}">
+          {{ icpo.status | title }}
+        </span>
+      </div>
+    </div>
+
+    <div class="px-8 py-6 space-y-6">
+
+      {# Project info #}
+      <div class="grid grid-cols-2 gap-6">
+        <div>
+          <p class="text-xs text-so-grey-3 uppercase tracking-wide font-medium mb-1">Project</p>
+          <p class="text-sm font-bold text-so-reflex">{{ icpo.proposal.project_name or icpo.proposal.title }}</p>
+        </div>
+        <div>
+          <p class="text-xs text-so-grey-3 uppercase tracking-wide font-medium mb-1">Client</p>
+          <p class="text-sm text-so-black">{{ icpo.proposal.client_name or '—' }}</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-6">
+        <div>
+          <p class="text-xs text-so-grey-3 uppercase tracking-wide font-medium mb-1">Charge-to office (Lead)</p>
+          <p class="text-sm text-so-black">{{ icpo.proposal.lead_office.name if icpo.proposal.lead_office else '—' }}</p>
+        </div>
+        <div>
+          <p class="text-xs text-so-grey-3 uppercase tracking-wide font-medium mb-1">Charge-from office (Sub)</p>
+          <p class="text-sm font-medium text-so-black">{{ icpo.sub_office.name if icpo.sub_office else '—' }}</p>
+        </div>
+      </div>
+
+      <hr class="border-gray-200" />
+
+      {# Scope #}
+      <div>
+        <h2 class="text-sm font-bold text-so-reflex uppercase tracking-wide mb-3">Scope of Services</h2>
+        <div class="text-sm text-so-grey-1 leading-relaxed bg-gray-50 rounded-lg p-4 border border-gray-100">
+          {% if icpo.scope_summary %}
+            {% for para in icpo.scope_summary.split('\n\n') %}
+              <p class="{% if not loop.first %}mt-3{% endif %}">{{ para }}</p>
+            {% endfor %}
+          {% else %}
+            <p class="text-so-grey-3 italic">No scope summary provided.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      {# Fee #}
+      <div class="bg-so-impact/5 rounded-lg p-5 border border-so-impact/20">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs text-so-grey-3 uppercase tracking-wide font-medium mb-1">Fee amount</p>
+            <p class="text-2xl font-bold text-so-reflex">${{ '{:,.2f}'.format(icpo.fee_amount|float) if icpo.fee_amount else '0.00' }}</p>
+          </div>
+        </div>
+      </div>
+
+      {# Terms #}
+      <div>
+        <h2 class="text-sm font-bold text-so-reflex uppercase tracking-wide mb-3">Terms & Conditions</h2>
+        <p class="text-sm text-so-grey-1 leading-relaxed">{{ icpo.terms or 'No terms specified.' }}</p>
+      </div>
+
+      <hr class="border-gray-200" />
+
+      {# --- Status-dependent sections --- #}
+
+      {% if icpo.status == 'signed' %}
+      {# Signature display #}
+      <div class="bg-so-green/5 rounded-lg p-5 border border-so-green/20">
+        <h2 class="text-sm font-bold text-so-green uppercase tracking-wide mb-3">Signature</h2>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <p class="text-xs text-so-grey-3 mb-0.5">Signed by</p>
+            <p class="text-sm font-medium text-so-black">{{ icpo.signed_by }}</p>
+          </div>
+          <div>
+            <p class="text-xs text-so-grey-3 mb-0.5">Title</p>
+            <p class="text-sm text-so-black">{{ icpo.signer_title }}</p>
+          </div>
+          <div>
+            <p class="text-xs text-so-grey-3 mb-0.5">Signed at</p>
+            <p class="text-sm text-so-black">{{ icpo.signed_at.strftime('%B %d, %Y at %H:%M') if icpo.signed_at else '—' }}</p>
+          </div>
+        </div>
+      </div>
+
+      {% elif icpo.status == 'rejected' %}
+      <div class="bg-so-orange/5 rounded-lg p-5 border border-so-orange/20">
+        <h2 class="text-sm font-bold text-so-orange uppercase tracking-wide mb-3">Rejected</h2>
+        {% if icpo.signer_notes %}
+        <p class="text-sm text-so-grey-1">{{ icpo.signer_notes }}</p>
+        {% else %}
+        <p class="text-sm text-so-grey-3 italic">No reason provided.</p>
+        {% endif %}
+      </div>
+
+      {% elif icpo.status in ('pending', 'accepted') %}
+      {# Action buttons #}
+      <div class="space-y-4">
+        <h2 class="text-sm font-bold text-so-reflex uppercase tracking-wide">Actions</h2>
+
+        {# Signature form #}
+        <div id="sign-section" class="bg-so-impact/5 rounded-lg p-5 border border-so-impact/20">
+          <h3 class="text-sm font-bold text-so-reflex mb-3">Accept & Sign</h3>
+          <form method="post" action="/icpo/{{ icpo.id }}/sign" class="space-y-3" id="sign-form">
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-so-grey-3 mb-1">Full name</label>
+                <input type="text" name="signed_by" required
+                       class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact"
+                       placeholder="Your full name" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-so-grey-3 mb-1">Title</label>
+                <input type="text" name="signer_title" required
+                       class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 focus:border-so-impact"
+                       placeholder="e.g. Office Manager" />
+              </div>
+            </div>
+            <div class="flex items-start gap-2">
+              <input type="checkbox" id="agree" required
+                     class="mt-1 rounded border-gray-300 text-so-impact focus:ring-so-impact" />
+              <label for="agree" class="text-sm text-so-grey-1">
+                I agree to the terms and conditions above and authorize the scope and fee as described.
+              </label>
+            </div>
+            <button type="submit"
+                    class="px-5 py-2 bg-so-green hover:bg-so-green/80 text-white text-sm font-medium rounded-lg transition">
+              Sign ICPO
+            </button>
+          </form>
+        </div>
+
+        {# Reject form #}
+        <div class="bg-gray-50 rounded-lg p-5 border border-gray-200">
+          <h3 class="text-sm font-bold text-so-grey-1 mb-3">Reject</h3>
+          <form method="post" action="/icpo/{{ icpo.id }}/reject" class="space-y-3"
+                onsubmit="return confirm('Are you sure you want to reject this ICPO?')">
+            <div>
+              <label class="block text-xs font-medium text-so-grey-3 mb-1">Reason (optional)</label>
+              <textarea name="signer_notes" rows="2"
+                        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-orange/40 focus:border-so-orange"
+                        placeholder="Reason for rejection..."></textarea>
+            </div>
+            <button type="submit"
+                    class="px-5 py-2 border border-so-orange text-so-orange hover:bg-so-orange hover:text-white text-sm font-medium rounded-lg transition">
+              Reject ICPO
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}ICPOs — {{ proposal.project_name or proposal.title }}{% endblock %}
+
+{% block content %}
+<div class="flex items-center gap-3 mb-1">
+  <a href="/proposals/{{ proposal.id }}" class="text-so-grey-2 hover:text-so-impact text-sm transition">&larr; {{ proposal.title }}</a>
+</div>
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-so-reflex">Intercompany Purchase Orders</h1>
+    <div class="w-12 h-0.5 bg-so-impact mt-2"></div>
+  </div>
+  {% if proposal.status == 'awarded' and not icpos %}
+  <form method="post" action="/proposals/{{ proposal.id }}/icpos/generate">
+    <button class="px-4 py-2 bg-so-impact hover:bg-so-reflex text-white text-sm font-medium rounded-lg transition">
+      Generate ICPOs
+    </button>
+  </form>
+  {% endif %}
+</div>
+
+{% if icpos %}
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+  <table class="w-full text-sm">
+    <thead>
+      <tr class="border-b border-gray-200 text-left text-xs text-so-grey-3 uppercase tracking-wide">
+        <th class="px-4 py-3">Sub-office</th>
+        <th class="px-4 py-3">Fee</th>
+        <th class="px-4 py-3">Status</th>
+        <th class="px-4 py-3">Signed by</th>
+        <th class="px-4 py-3">Signed at</th>
+        <th class="px-4 py-3"></th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-50">
+      {% for icpo in icpos %}
+      <tr>
+        <td class="px-4 py-3 font-medium text-so-black">{{ icpo.sub_office.name if icpo.sub_office else '—' }}</td>
+        <td class="px-4 py-3">${{ '{:,.0f}'.format(icpo.fee_amount|float) if icpo.fee_amount else '—' }}</td>
+        <td class="px-4 py-3">
+          {% set icpo_styles = {
+            'pending': 'bg-so-peach/10 text-so-peach',
+            'accepted': 'bg-so-impact/10 text-so-impact',
+            'signed': 'bg-so-green/10 text-so-green',
+            'rejected': 'bg-so-orange/10 text-so-orange',
+          } %}
+          <span class="px-2 py-0.5 rounded text-xs font-medium {{ icpo_styles.get(icpo.status, '') }}">
+            {{ icpo.status | title }}
+          </span>
+        </td>
+        <td class="px-4 py-3 text-so-grey-1">{{ icpo.signed_by or '—' }}</td>
+        <td class="px-4 py-3 text-so-grey-2 text-xs">
+          {{ icpo.signed_at.strftime('%Y-%m-%d %H:%M') if icpo.signed_at else '—' }}
+        </td>
+        <td class="px-4 py-3">
+          <a href="/icpo/{{ icpo.id }}/review"
+             class="text-xs text-so-impact hover:text-so-reflex font-medium transition">
+            Review &rarr;
+          </a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center text-so-grey-2">
+  {% if proposal.status == 'awarded' %}
+  <p class="text-lg mb-2">No ICPOs generated yet</p>
+  <p class="text-sm">Click "Generate ICPOs" to create intercompany purchase orders for sub-offices.</p>
+  {% else %}
+  <p class="text-lg mb-2">ICPOs not available</p>
+  <p class="text-sm">ICPOs can be generated once the proposal is awarded.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

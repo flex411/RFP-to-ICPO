@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Accounting — {{ proposal.project_name or proposal.title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+  <div class="flex items-center gap-3 mb-4">
+    <a href="/proposals/{{ proposal.id }}" class="text-so-grey-2 hover:text-so-impact text-sm transition">&larr; Back to proposal</a>
+  </div>
+
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-8">
+    <div class="flex items-center justify-between mb-2">
+      <h1 class="text-xl font-bold text-so-reflex">Accounting Data Card</h1>
+      {% set status_styles = {
+        'draft': 'bg-so-impact/10 text-so-impact',
+        'sent_to_client': 'bg-so-purple-light/10 text-so-purple-dark',
+        'awarded': 'bg-so-green/10 text-so-green',
+        'lost': 'bg-so-grey-2/10 text-so-grey-1',
+        'no_go': 'bg-so-orange/10 text-so-orange'
+      } %}
+      <span class="px-2 py-0.5 rounded text-xs font-medium {{ status_styles.get(proposal.status, '') }}">
+        {{ proposal.status | replace('_', ' ') | title }}
+      </span>
+    </div>
+    <div class="w-12 h-0.5 bg-so-impact mb-6"></div>
+
+    {# --- Proposal info --- #}
+    <dl class="divide-y divide-gray-100">
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Project name</dt>
+        <dd class="text-sm text-so-black col-span-2">{{ proposal.project_name or '—' }}</dd>
+      </div>
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Client</dt>
+        <dd class="text-sm text-so-black col-span-2">{{ proposal.client_name or '—' }}</dd>
+      </div>
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Lead office</dt>
+        <dd class="text-sm text-so-black col-span-2">{{ proposal.lead_office.name if proposal.lead_office else '—' }}</dd>
+      </div>
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Lead contact</dt>
+        <dd class="text-sm text-so-black col-span-2">{{ proposal.lead_contact.name if proposal.lead_contact else '—' }}</dd>
+      </div>
+      {% if proposal.project_description %}
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Description</dt>
+        <dd class="text-sm text-so-black col-span-2">{{ proposal.project_description }}</dd>
+      </div>
+      {% endif %}
+    </dl>
+  </div>
+
+  {# --- Financial summary --- #}
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 mt-6">
+    <h2 class="text-lg font-bold text-so-reflex mb-1">Financial Summary</h2>
+    <div class="w-10 h-0.5 bg-so-impact mb-4"></div>
+
+    <div class="mb-4">
+      <span class="text-sm text-so-grey-3">Total fee</span>
+      <span class="ml-2 text-lg font-bold text-so-reflex">${{ '{:,.0f}'.format(total_fee) }}</span>
+    </div>
+
+    {% if fee_sections %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b border-gray-200 text-left text-xs text-so-grey-3 uppercase tracking-wide">
+            <th class="px-4 py-2">Discipline</th>
+            <th class="px-4 py-2">Office</th>
+            <th class="px-4 py-2">Fee format</th>
+            <th class="px-4 py-2 text-right">Amount</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-50">
+          {% for s in fee_sections %}
+            {% set fd = s.fee_data|parse_json %}
+            {% set row_total = 0 %}
+            {% if s.fee_format == 'phase_breakdown' %}
+              {% set phases = fd.get('phases', fd) %}
+              {% set row_total = (phases.get('SD', phases.get('sd', 0))|float) + (phases.get('DD', phases.get('dd', 0))|float) + (phases.get('CD', phases.get('cd', 0))|float) + (phases.get('CA', phases.get('ca', 0))|float) + (phases.get('Comm', phases.get('comm', 0))|float) %}
+            {% elif s.fee_format == 'total_only' %}
+              {% set row_total = fd.get('total',0)|float %}
+            {% elif s.fee_format == 'lump_sum' %}
+              {% set row_total = fd.get('amount',0)|float %}
+            {% endif %}
+          <tr>
+            <td class="px-4 py-2 font-medium">{{ s.discipline }}</td>
+            <td class="px-4 py-2 text-so-grey-1">{{ s.office.name if s.office else '—' }}</td>
+            <td class="px-4 py-2 text-so-grey-3 text-xs">{{ s.fee_format | replace('_',' ') | title }}</td>
+            <td class="px-4 py-2 text-right font-medium">${{ '{:,.0f}'.format(row_total) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-sm text-so-grey-2">No submitted fee data yet.</p>
+    {% endif %}
+  </div>
+
+  {# --- Key dates --- #}
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 mt-6">
+    <h2 class="text-lg font-bold text-so-reflex mb-1">Key Dates</h2>
+    <div class="w-10 h-0.5 bg-so-impact mb-4"></div>
+
+    <dl class="divide-y divide-gray-100">
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Created</dt>
+        <dd class="text-sm text-so-black col-span-2">{{ proposal.created_at.strftime('%B %d, %Y') if proposal.created_at else '—' }}</dd>
+      </div>
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Sent to client</dt>
+        <dd class="text-sm text-so-black col-span-2">{{ proposal.sent_at.strftime('%B %d, %Y') if proposal.sent_at else '—' }}</dd>
+      </div>
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Awarded</dt>
+        <dd class="text-sm text-so-black col-span-2">{{ proposal.awarded_at.strftime('%B %d, %Y') if proposal.awarded_at else '—' }}</dd>
+      </div>
+    </dl>
+  </div>
+
+  {# --- ICPO summary --- #}
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 mt-6">
+    <h2 class="text-lg font-bold text-so-reflex mb-1">ICPO Summary</h2>
+    <div class="w-10 h-0.5 bg-so-impact mb-4"></div>
+
+    {% if proposal.icpos %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b border-gray-200 text-left text-xs text-so-grey-3 uppercase tracking-wide">
+            <th class="px-4 py-2">Sub-office</th>
+            <th class="px-4 py-2 text-right">Fee amount</th>
+            <th class="px-4 py-2">Status</th>
+            <th class="px-4 py-2">Signed date</th>
+            <th class="px-4 py-2">Signed by</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-50">
+          {% set icpo_styles = {
+            'pending': 'bg-so-peach/10 text-so-peach',
+            'accepted': 'bg-so-impact/10 text-so-impact',
+            'signed': 'bg-so-green/10 text-so-green',
+            'rejected': 'bg-so-orange/10 text-so-orange',
+          } %}
+          {% for icpo in proposal.icpos %}
+          <tr>
+            <td class="px-4 py-2 font-medium">{{ icpo.sub_office.name if icpo.sub_office else '—' }}</td>
+            <td class="px-4 py-2 text-right">${{ '{:,.0f}'.format(icpo.fee_amount|float) if icpo.fee_amount else '—' }}</td>
+            <td class="px-4 py-2">
+              <span class="px-2 py-0.5 rounded text-xs font-medium {{ icpo_styles.get(icpo.status, '') }}">
+                {{ icpo.status | title }}
+              </span>
+            </td>
+            <td class="px-4 py-2 text-so-grey-1 text-xs">{{ icpo.signed_at.strftime('%B %d, %Y') if icpo.signed_at else '—' }}</td>
+            <td class="px-4 py-2 text-so-grey-1">{{ icpo.signed_by or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-sm text-so-grey-2">No ICPOs issued yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Marketing — {{ proposal.project_name or proposal.title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+  <div class="flex items-center gap-3 mb-4">
+    <a href="/proposals/{{ proposal.id }}" class="text-so-grey-2 hover:text-so-impact text-sm transition">&larr; Back to proposal</a>
+  </div>
+
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-8">
+    <div class="flex items-center justify-between mb-2">
+      <h1 class="text-xl font-bold text-so-reflex">Marketing Data Card</h1>
+      <span class="px-2 py-0.5 rounded text-xs font-medium bg-so-purple-light/10 text-so-purple-dark">
+        {{ proposal.status | replace('_', ' ') | title }}
+      </span>
+    </div>
+    <div class="w-12 h-0.5 bg-so-impact mb-6"></div>
+
+    <p class="text-xs text-so-grey-3 uppercase tracking-wide mb-1">Ready for Vantagepoint entry</p>
+
+    <dl class="divide-y divide-gray-100">
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Project name</dt>
+        <dd class="text-sm text-so-black col-span-2">{{ proposal.project_name or '—' }}</dd>
+      </div>
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Client</dt>
+        <dd class="text-sm text-so-black col-span-2">{{ proposal.client_name or '—' }}</dd>
+      </div>
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Lead office</dt>
+        <dd class="text-sm text-so-black col-span-2">{{ proposal.lead_office.name if proposal.lead_office else '—' }}</dd>
+      </div>
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Lead contact</dt>
+        <dd class="text-sm text-so-black col-span-2">{{ proposal.lead_contact.name if proposal.lead_contact else '—' }}</dd>
+      </div>
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Disciplines</dt>
+        <dd class="text-sm text-so-black col-span-2">
+          {% for ds in proposal.discipline_sections %}
+            <span class="inline-block px-2 py-0.5 bg-so-impact/10 text-so-impact rounded text-xs font-medium mr-1 mb-1">
+              {{ ds.discipline }}
+            </span>
+          {% endfor %}
+          {% if not proposal.discipline_sections %}—{% endif %}
+        </dd>
+      </div>
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Total fee</dt>
+        <dd class="text-sm font-bold text-so-reflex col-span-2">${{ '{:,.0f}'.format(total_fee) }}</dd>
+      </div>
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Date sent</dt>
+        <dd class="text-sm text-so-black col-span-2">{{ proposal.sent_at.strftime('%B %d, %Y') if proposal.sent_at else '—' }}</dd>
+      </div>
+      {% if proposal.awarded_at %}
+      <div class="py-3 grid grid-cols-3 gap-4">
+        <dt class="text-sm font-medium text-so-grey-3">Date awarded</dt>
+        <dd class="text-sm text-so-black col-span-2">{{ proposal.awarded_at.strftime('%B %d, %Y') if proposal.awarded_at else '—' }}</dd>
+      </div>
+      {% endif %}
+    </dl>
+  </div>
+</div>
+{% endblock %}

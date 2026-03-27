@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Offices{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-so-reflex">Offices</h1>
+    <div class="w-12 h-0.5 bg-so-impact mt-2"></div>
+  </div>
+</div>
+
+{# New office form #}
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
+  <h2 class="text-sm font-bold text-so-reflex mb-3">Add new office</h2>
+  <form method="post" action="/admin/offices" class="space-y-3">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div>
+        <label class="block text-xs font-medium text-so-grey-3 mb-1">Name</label>
+        <input type="text" name="name" required
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-so-grey-3 mb-1">Contact email</label>
+        <input type="email" name="contact_email"
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-so-grey-3 mb-1">Accounting contact</label>
+        <input type="email" name="accounting_contact_email"
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40" />
+      </div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+      <div>
+        <label class="block text-xs font-medium text-so-grey-3 mb-1">Marketing contact</label>
+        <input type="email" name="marketing_contact_email"
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40" />
+      </div>
+      <div></div>
+      <div class="flex justify-end">
+        <button type="submit"
+                class="px-4 py-2 bg-so-impact hover:bg-so-reflex text-white text-sm font-medium rounded-lg transition">
+          Add
+        </button>
+      </div>
+    </div>
+  </form>
+</div>
+
+{# Office list #}
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+  <table class="w-full text-sm">
+    <thead>
+      <tr class="border-b border-gray-100 text-left text-xs text-so-grey-3 uppercase tracking-wide">
+        <th class="px-4 py-2">Name</th>
+        <th class="px-4 py-2">Contact</th>
+        <th class="px-4 py-2">Accounting</th>
+        <th class="px-4 py-2">Marketing</th>
+        <th class="px-4 py-2 w-16">Code</th>
+        <th class="px-4 py-2 w-24">Actions</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-50">
+      {% for o in offices %}
+      <tr id="row-{{ o.id }}">
+        <td class="px-4 py-2 font-medium text-so-reflex">{{ o.name }}</td>
+        <td class="px-4 py-2 text-so-grey-1 text-xs">{{ o.contact_email or '—' }}</td>
+        <td class="px-4 py-2 text-so-grey-1 text-xs">{{ o.accounting_contact_email or '—' }}</td>
+        <td class="px-4 py-2 text-so-grey-1 text-xs">{{ o.marketing_contact_email or '—' }}</td>
+        <td class="px-4 py-2 text-so-grey-1">{{ o.code or '—' }}</td>
+        <td class="px-4 py-2 flex items-center gap-2">
+          <button onclick="document.getElementById('edit-{{ o.id }}').classList.toggle('hidden')"
+                  class="text-xs text-so-impact hover:text-so-reflex transition">Edit</button>
+          <form method="post" action="/admin/offices/{{ o.id }}/delete" class="inline"
+                onsubmit="return confirm('Delete this office? This cannot be undone.')">
+            <button type="submit" class="text-xs text-red-500 hover:text-red-700 transition">Delete</button>
+          </form>
+        </td>
+      </tr>
+      <tr id="edit-{{ o.id }}" class="hidden bg-gray-50">
+        <td colspan="6" class="px-4 py-3">
+          <form method="post" action="/admin/offices/{{ o.id }}/edit" class="space-y-2">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+              <div>
+                <label class="block text-[10px] text-so-grey-3 mb-1">Name</label>
+                <input type="text" name="name" value="{{ o.name }}" required
+                       class="w-full border border-gray-200 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-so-impact" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-so-grey-3 mb-1">Contact email</label>
+                <input type="email" name="contact_email" value="{{ o.contact_email or '' }}"
+                       class="w-full border border-gray-200 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-so-impact" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-so-grey-3 mb-1">Accounting contact</label>
+                <input type="email" name="accounting_contact_email" value="{{ o.accounting_contact_email or '' }}"
+                       class="w-full border border-gray-200 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-so-impact" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-so-grey-3 mb-1">Marketing contact</label>
+                <input type="email" name="marketing_contact_email" value="{{ o.marketing_contact_email or '' }}"
+                       class="w-full border border-gray-200 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-so-impact" />
+              </div>
+            </div>
+            <button type="submit"
+                    class="px-3 py-1 bg-so-impact hover:bg-so-reflex text-white text-xs font-medium rounded transition">
+              Save
+            </button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<p class="text-xs text-so-grey-4 mt-3">{{ offices | length }} offices total</p>
+{% endblock %}

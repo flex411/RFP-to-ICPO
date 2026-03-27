@@ -1,0 +1,366 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ section.discipline }} — {{ section.proposal.title }}{% endblock %}
+
+{% block content %}
+{% set status_styles = {
+  'invited': 'bg-so-peach/10 text-so-peach',
+  'accepted': 'bg-so-mint/10 text-so-mint',
+  'submitted': 'bg-so-green/10 text-so-green',
+  'declined': 'bg-so-grey-2/10 text-so-grey-1',
+} %}
+
+{# Header #}
+<div class="flex items-start justify-between mb-6">
+  <div>
+    <a href="/proposals/{{ section.proposal_id }}?tab=disciplines"
+       class="text-so-grey-2 hover:text-so-impact text-sm transition">&larr; Back to disciplines</a>
+    <h1 class="text-2xl font-bold text-so-reflex mt-1">{{ section.discipline }}</h1>
+    <div class="w-12 h-0.5 bg-so-impact mt-2 mb-2"></div>
+    <div class="flex items-center gap-3 text-sm text-so-grey-1">
+      <span>{{ section.office.name if section.office else '' }}</span>
+      <span class="px-2 py-0.5 rounded text-xs font-medium {{ status_styles.get(section.status, '') }}">
+        {{ section.status | title }}
+      </span>
+    </div>
+  </div>
+  {% if section.status in ('accepted', 'submitted') %}
+  <form method="post" action="/disciplines/{{ section.id }}/submit">
+    <button class="px-4 py-2 bg-so-green hover:bg-so-green/80 text-white text-sm font-medium rounded-lg transition">
+      {% if section.status == 'submitted' %}Re-submit{% else %}Submit section{% endif %}
+    </button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  {# ===== LEFT: Scope paragraphs ===== #}
+  <div class="lg:col-span-2 space-y-6">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+      <h2 class="text-lg font-bold text-so-reflex mb-1">Scope paragraphs</h2>
+      <div class="w-10 h-0.5 bg-so-impact mb-4"></div>
+
+      <p class="text-xs text-so-grey-3 mb-3">Each line becomes a bullet point in the exported document. Drag to reorder.</p>
+
+      <form method="post" action="/disciplines/{{ section.id }}/scope">
+        <div id="scope-list">
+          {# Group included items by phase #}
+          {% set ns = namespace(current_phase='') %}
+          {% for item in scope_items %}
+            {% set phase = item.scope_paragraph.title if item.scope_paragraph else 'General' %}
+            {% if phase != ns.current_phase %}
+              {% set ns.current_phase = phase %}
+              <div class="flex items-center gap-2 mt-3 mb-1 first:mt-0">
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-so-reflex/10 text-so-reflex uppercase tracking-wide">{{ phase }}</span>
+              </div>
+            {% endif %}
+          <div class="flex items-center gap-2 group border-b border-gray-50 py-1" data-pid="{{ item.scope_paragraph_id }}" data-phase="{{ phase }}">
+            <input type="hidden" name="paragraph_ids" value="{{ item.scope_paragraph_id }}" />
+            <input type="hidden" name="included_{{ item.scope_paragraph_id }}" value="on" />
+            <span class="text-so-grey-4 text-xs cursor-grab select-none" title="Drag to reorder">&#x2630;</span>
+            <div class="flex gap-0.5">
+              <button type="button" onclick="moveUp(this)" class="text-so-grey-4 hover:text-so-impact text-[10px] leading-none">&uarr;</button>
+              <button type="button" onclick="moveDown(this)" class="text-so-grey-4 hover:text-so-impact text-[10px] leading-none">&darr;</button>
+            </div>
+            <textarea name="override_{{ item.scope_paragraph_id }}" rows="1"
+                      placeholder="{{ item.scope_paragraph.title }}"
+                      class="scope-auto-resize flex-1 border-0 border-b border-transparent hover:border-gray-200 focus:border-so-impact bg-transparent px-1 py-1.5 text-sm focus:outline-none focus:ring-0 transition resize-none overflow-hidden"
+            >{{ item.override_text or item.scope_paragraph.body_text }}</textarea>
+            <button type="button" onclick="removeLine(this)"
+                    class="text-so-grey-4 hover:text-red-500 text-sm leading-none opacity-0 group-hover:opacity-100 transition"
+                    title="Remove line">&times;</button>
+          </div>
+          {% endfor %}
+
+          {# Available but not yet included paragraphs, grouped by phase #}
+          {% set has_available = [] %}
+          {% for sp in available_paragraphs if sp.id not in linked_ids %}
+            {% if has_available.append(1) %}{% endif %}
+          {% endfor %}
+          {% if has_available %}
+          <div class="mt-4 pt-3 border-t border-gray-200">
+            <p class="text-xs text-so-grey-3 font-medium mb-2">Available from library — click + to include:</p>
+            {% for phase, phase_paragraphs in available_by_phase.items() %}
+              {% set unlinked = [] %}
+              {% for sp in phase_paragraphs if sp.id not in linked_ids %}
+                {% if unlinked.append(sp) %}{% endif %}
+              {% endfor %}
+              {% if unlinked %}
+              <div class="mb-2">
+                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-so-reflex/10 text-so-reflex uppercase tracking-wide mb-1">{{ phase }}</span>
+                {% for sp in unlinked %}
+                <div class="flex items-center gap-2 group border-b border-gray-50 py-1 opacity-40 hover:opacity-80 transition" data-pid="{{ sp.id }}" data-available="1">
+                  <input type="hidden" name="paragraph_ids" value="{{ sp.id }}" disabled />
+                  <span class="text-so-grey-4 text-xs select-none">&#x2630;</span>
+                  <div class="flex gap-0.5">
+                    <button type="button" onclick="moveUp(this)" class="text-so-grey-4 hover:text-so-impact text-[10px] leading-none">&uarr;</button>
+                    <button type="button" onclick="moveDown(this)" class="text-so-grey-4 hover:text-so-impact text-[10px] leading-none">&darr;</button>
+                  </div>
+                  <textarea name="override_{{ sp.id }}" rows="1" disabled
+                            placeholder="{{ sp.title }}"
+                            class="scope-auto-resize flex-1 border-0 border-b border-dashed border-gray-200 bg-transparent px-1 py-1.5 text-sm text-so-grey-3 focus:outline-none focus:ring-0 resize-none overflow-hidden"
+                  >{{ sp.body_text }}</textarea>
+                  <button type="button" onclick="includeLine(this)"
+                          class="text-so-impact hover:text-so-green text-xs font-medium leading-none"
+                          title="Add this line">+ add</button>
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="flex items-center gap-3 mt-3 pt-2 border-t border-gray-100">
+          <button type="button" onclick="addCustomLine()"
+                  class="text-xs text-so-impact hover:text-so-reflex font-medium transition">+ Add new line</button>
+          <div class="flex-1"></div>
+          <button type="submit"
+                  class="px-4 py-2 bg-so-impact hover:bg-so-reflex text-white text-sm font-medium rounded-lg transition">
+            Save scope
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {# ===== RIGHT: Fee + Exclusions ===== #}
+  <div class="space-y-6">
+    {# Fee entry #}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+      <h3 class="text-sm font-bold text-so-reflex mb-3">Fee</h3>
+      <form method="post" action="/disciplines/{{ section.id }}/fee" class="space-y-3">
+        {# Total Fee - always visible #}
+        <div>
+          <label class="block text-xs font-medium text-so-grey-3 mb-1">Total Fee ($)</label>
+          <input type="number" name="fee_total" id="fee-total-input" step="0.01" placeholder="0"
+                 value="{{ fee_data.get('total', '') }}"
+                 oninput="updatePhaseTotal()"
+                 class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40" />
+        </div>
+
+        {# Format radio buttons #}
+        <div>
+          <label class="block text-xs font-medium text-so-grey-3 mb-1">Format</label>
+          <div class="space-y-2">
+            {% set fee_options = [
+              ('phase_breakdown', 'Phase breakdown', 'Break fees into project phases (SD, DD, CD, B&N, CA)'),
+              ('total_only', 'Total only', 'Single total fee amount'),
+              ('lump_sum', 'Lump sum', 'Fixed fee with optional narrative description')
+            ] %}
+            {% for val, label, helper in fee_options %}
+            <label class="flex items-start gap-2 text-sm">
+              <input type="radio" name="fee_format" value="{{ val }}"
+                     {% if section.fee_format == val %}checked{% endif %}
+                     onchange="toggleFeeFields()"
+                     class="text-so-impact focus:ring-so-impact mt-0.5" />
+              <div>
+                <span>{{ label }}</span>
+                <p class="text-xs text-so-grey-4 mt-0.5">{{ helper }}</p>
+              </div>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        {# Phase breakdown fields #}
+        <div id="fee-phases" class="{% if section.fee_format != 'phase_breakdown' %}hidden{% endif %}">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-xs font-medium text-so-grey-3">Phase Breakdown</span>
+            <button type="button" onclick="applyTypicalDistribution()"
+                    class="px-2 py-0.5 bg-so-impact/10 hover:bg-so-impact/20 text-so-impact text-[11px] font-medium rounded transition">
+              Typical Distribution
+            </button>
+          </div>
+          <div class="grid grid-cols-5 gap-1 text-xs text-center text-so-grey-3 mb-1">
+            <span>SD</span><span>DD</span><span>CD</span><span>B&N</span><span>CA</span>
+          </div>
+          <div class="grid grid-cols-5 gap-1">
+            {% set phases = fee_data.get('phases', {}) %}
+            {% for phase in ['sd','dd','cd','bn','ca'] %}
+            <input type="number" name="fee_{{ phase }}" id="fee-phase-{{ phase }}" step="0.01" placeholder="0"
+                   value="{{ phases.get(phase, '') }}"
+                   class="border border-gray-200 rounded px-2 py-1.5 text-sm text-right focus:outline-none focus:ring-1 focus:ring-so-impact" />
+            {% endfor %}
+          </div>
+        </div>
+
+        {# Total only - no extra fields needed, total is already at top #}
+        <div id="fee-total" class="{% if section.fee_format != 'total_only' %}hidden{% endif %}">
+          <p class="text-xs text-so-grey-4">The total fee amount above will be used.</p>
+        </div>
+
+        {# Lump sum #}
+        <div id="fee-lump" class="{% if section.fee_format != 'lump_sum' %}hidden{% endif %}">
+          <label class="block text-xs font-medium text-so-grey-3 mb-1">Amount ($)</label>
+          <input type="number" name="fee_amount" step="0.01" placeholder="0"
+                 value="{{ fee_data.get('amount', '') }}"
+                 class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40 mb-2" />
+          <label class="block text-xs font-medium text-so-grey-3 mb-1">Narrative</label>
+          <textarea name="fee_narrative" rows="2"
+                    class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40"
+          >{{ fee_data.get('narrative', '') }}</textarea>
+        </div>
+
+        <button type="submit"
+                class="w-full px-3 py-1.5 bg-so-impact hover:bg-so-reflex text-white text-xs font-medium rounded-lg transition">
+          Save fee
+        </button>
+      </form>
+    </div>
+
+    {# Exclusions #}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+      <h3 class="text-sm font-bold text-so-reflex mb-3">Exclusions</h3>
+      <form method="post" action="/disciplines/{{ section.id }}/exclusions" class="space-y-2">
+        <div id="exclusion-list" class="space-y-2">
+          {% for ex in (section.exclusions or []) %}
+          <div class="flex gap-1">
+            <input type="text" name="exclusions" value="{{ ex }}"
+                   class="flex-1 border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-so-impact" />
+            <button type="button" onclick="this.parentElement.remove()"
+                    class="text-red-400 hover:text-red-600 px-1 text-lg">&times;</button>
+          </div>
+          {% endfor %}
+        </div>
+        <button type="button" onclick="addExclusion()"
+                class="text-xs text-so-impact hover:text-so-reflex transition">+ Add exclusion</button>
+        <button type="submit"
+                class="w-full px-3 py-1.5 bg-so-impact hover:bg-so-reflex text-white text-xs font-medium rounded-lg transition mt-2">
+          Save exclusions
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---- Auto-resize textareas ---- */
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.scope-auto-resize').forEach(function(ta) {
+    autoResize(ta);
+    ta.addEventListener('input', function() { autoResize(this); });
+  });
+});
+
+/* ---- Fee functions ---- */
+function toggleFeeFields() {
+  const fmt = document.querySelector('input[name="fee_format"]:checked')?.value;
+  document.getElementById('fee-phases').classList.toggle('hidden', fmt !== 'phase_breakdown');
+  document.getElementById('fee-total').classList.toggle('hidden', fmt !== 'total_only');
+  document.getElementById('fee-lump').classList.toggle('hidden', fmt !== 'lump_sum');
+}
+
+function applyTypicalDistribution() {
+  const total = parseFloat(document.getElementById('fee-total-input').value) || 0;
+  if (total <= 0) { alert('Enter a Total Fee first.'); return; }
+  const dist = { sd: 0.15, dd: 0.20, cd: 0.40, bn: 0.05, ca: 0.20 };
+  for (const [phase, pct] of Object.entries(dist)) {
+    document.getElementById('fee-phase-' + phase).value = (total * pct).toFixed(2);
+  }
+}
+
+function updatePhaseTotal() {
+  // No-op: user manually distributes or uses preset
+}
+
+function addExclusion() {
+  const list = document.getElementById('exclusion-list');
+  const div = document.createElement('div');
+  div.className = 'flex gap-1';
+  div.innerHTML = '<input type="text" name="exclusions" class="flex-1 border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-so-impact" /><button type="button" onclick="this.parentElement.remove()" class="text-red-400 hover:text-red-600 px-1 text-lg">&times;</button>';
+  list.appendChild(div);
+}
+
+function moveUp(btn) {
+  const item = btn.closest('[data-pid]');
+  const prev = item.previousElementSibling;
+  if (prev && prev.hasAttribute('data-pid')) {
+    item.parentNode.insertBefore(item, prev);
+  }
+}
+
+function moveDown(btn) {
+  const item = btn.closest('[data-pid]');
+  const next = item.nextElementSibling;
+  if (next && next.hasAttribute('data-pid')) {
+    item.parentNode.insertBefore(next, item);
+  }
+}
+
+function removeLine(btn) {
+  const item = btn.closest('[data-pid]');
+  item.remove();
+}
+
+function includeLine(btn) {
+  const item = btn.closest('[data-pid]');
+  item.removeAttribute('data-available');
+  item.classList.remove('opacity-40');
+  item.classList.add('opacity-100');
+  // Enable inputs
+  item.querySelectorAll('input[disabled], textarea[disabled]').forEach(el => el.disabled = false);
+  // Add the included hidden input
+  const pid = item.getAttribute('data-pid');
+  const hiddenIncl = document.createElement('input');
+  hiddenIncl.type = 'hidden';
+  hiddenIncl.name = 'included_' + pid;
+  hiddenIncl.value = 'on';
+  item.appendChild(hiddenIncl);
+  // Switch textarea style
+  const ta = item.querySelector('textarea');
+  ta.classList.remove('border-dashed', 'border-gray-200', 'text-so-grey-3');
+  ta.classList.add('border-transparent');
+  // Replace + add button with x button
+  btn.outerHTML = '<button type="button" onclick="removeLine(this)" class="text-so-grey-4 hover:text-red-500 text-sm leading-none opacity-0 group-hover:opacity-100 transition" title="Remove line">&times;</button>';
+}
+
+function addCustomLine() {
+  const list = document.getElementById('scope-list');
+  const id = 'custom_' + Date.now();
+  const div = document.createElement('div');
+  div.className = 'flex items-center gap-2 group border-b border-gray-50 py-1';
+  div.setAttribute('data-pid', id);
+  div.innerHTML = `
+    <input type="hidden" name="paragraph_ids" value="${id}" />
+    <input type="hidden" name="included_${id}" value="on" />
+    <span class="text-so-grey-4 text-xs cursor-grab select-none">&#x2630;</span>
+    <div class="flex gap-0.5">
+      <button type="button" onclick="moveUp(this)" class="text-so-grey-4 hover:text-so-impact text-[10px] leading-none">&uarr;</button>
+      <button type="button" onclick="moveDown(this)" class="text-so-grey-4 hover:text-so-impact text-[10px] leading-none">&darr;</button>
+    </div>
+    <textarea name="override_${id}" rows="1" placeholder="Enter scope line..."
+              class="scope-auto-resize flex-1 border-0 border-b border-transparent hover:border-gray-200 focus:border-so-impact bg-transparent px-1 py-1.5 text-sm focus:outline-none focus:ring-0 transition resize-none overflow-hidden"></textarea>
+    <button type="button" onclick="removeLine(this)"
+            class="text-so-grey-4 hover:text-red-500 text-sm leading-none opacity-0 group-hover:opacity-100 transition"
+            title="Remove line">&times;</button>
+  `;
+  const firstAvail = list.querySelector('[data-available]');
+  if (firstAvail) {
+    list.insertBefore(div, firstAvail);
+  } else {
+    list.appendChild(div);
+  }
+  const newTa = div.querySelector('textarea');
+  newTa.addEventListener('input', function() { scopeAutoResize(this); });
+  newTa.focus();
+}
+
+// Auto-resize textareas to fit content (wraps long lines, still one scope item)
+function scopeAutoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
+}
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.scope-auto-resize').forEach(function(ta) {
+    scopeAutoResize(ta);
+    ta.addEventListener('input', function() { scopeAutoResize(this); });
+  });
+});
+</script>
+{% endblock %}

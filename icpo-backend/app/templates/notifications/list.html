@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-so-reflex">Notifications</h1>
+    <div class="w-12 h-0.5 bg-so-impact mt-2"></div>
+  </div>
+  {% if unread_count > 0 %}
+  <span class="text-sm text-so-orange font-medium">{{ unread_count }} unread</span>
+  {% endif %}
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+  {% if notifications %}
+  <div class="divide-y divide-gray-50">
+    {% for n in notifications %}
+    <div class="px-6 py-4 {% if n.delivery_status == 'pending' %}bg-so-impact/5{% endif %}">
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex-1">
+          <div class="flex items-center gap-2 mb-1">
+            {% set type_styles = {
+              'proposal_sent_to_client': 'bg-so-purple-light/10 text-so-purple-dark',
+              'awarded': 'bg-so-green/10 text-so-green',
+              'icpo_issued': 'bg-so-impact/10 text-so-impact',
+              'icpo_signed': 'bg-so-mint/10 text-so-mint',
+            } %}
+            <span class="px-2 py-0.5 rounded text-xs font-medium {{ type_styles.get(n.type, 'bg-gray-100 text-so-grey-1') }}">
+              {{ n.type | replace('_', ' ') | title }}
+            </span>
+            {% if n.delivery_status == 'pending' %}
+            <span class="w-2 h-2 bg-so-orange rounded-full"></span>
+            {% endif %}
+          </div>
+
+          {% set p = n.payload or {} %}
+          <div class="text-sm text-so-black">
+            {% if n.type == 'proposal_sent_to_client' %}
+              <strong>{{ p.get('project_name', '') }}</strong> sent to {{ p.get('client_name', 'client') }}.
+              {% if p.get('total_fee') %}Fee: ${{ '{:,.0f}'.format(p.total_fee|float) }}.{% endif %}
+              {% if p.get('lead_office') %}Lead: {{ p.lead_office }}.{% endif %}
+            {% elif n.type == 'awarded' %}
+              <strong>{{ p.get('project_name', '') }}</strong> has been awarded.
+              {% if p.get('contracted_fee') %}Contracted fee: ${{ p.contracted_fee }}.{% endif %}
+              {% if p.get('notes') %}Notes: {{ p.notes }}{% endif %}
+            {% elif n.type == 'icpo_issued' %}
+              ICPO issued for <strong>{{ p.get('project_name', '') }}</strong> — {{ p.get('discipline', '') }}.
+              Fee: ${{ '{:,.0f}'.format(p.get('fee_amount', 0)|float) }}.
+            {% elif n.type == 'icpo_signed' %}
+              ICPO signed by {{ p.get('signed_by', '') }} for <strong>{{ p.get('project_name', '') }}</strong>.
+              Office: {{ p.get('sub_office', '') }}.
+            {% else %}
+              {{ p }}
+            {% endif %}
+          </div>
+
+          {% if n.related_proposal_id %}
+          <a href="/proposals/{{ n.related_proposal_id }}"
+             class="text-xs text-so-impact hover:text-so-reflex transition mt-1 inline-block">
+            View proposal &rarr;
+          </a>
+          {% endif %}
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="text-xs text-so-grey-3">
+            {{ n.id }}
+          </span>
+          {% if n.delivery_status == 'pending' %}
+          <form method="post" action="/notifications/{{ n.id }}/read">
+            <button class="text-xs text-so-impact hover:text-so-reflex transition">Mark read</button>
+          </form>
+          {% else %}
+          <span class="text-xs text-so-grey-4">Read</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="p-12 text-center text-so-grey-2">
+    <p class="text-lg mb-1">No notifications</p>
+    <p class="text-sm">You'll see notifications here when proposals are sent, awarded, or ICPOs are issued.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

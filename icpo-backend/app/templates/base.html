@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}ICPO{% endblock %} | Salas O'Brien</title>
+  <link rel="icon" type="image/png" href="/static/images/logomark.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'so-impact': '#00A0E6',
+            'so-reflex': '#001489',
+            'so-black': '#2D2926',
+            'so-grey': {
+              1: '#54585A',
+              2: '#A7A8AA',
+              3: '#6D6E71',
+              4: '#939598',
+              5: '#B1B3B3',
+            },
+            'so-orange': '#E35205',
+            'so-peach': '#F68D2E',
+            'so-green': '#00843D',
+            'so-mint': '#00B08B',
+            'so-purple': {
+              dark: '#582C83',
+              light: '#9E7CB8',
+            },
+          },
+          fontFamily: {
+            sans: ['Arial', 'sans-serif'],
+          },
+        },
+      },
+    }
+  </script>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <style>
+    .so-accent-line {
+      width: 60px;
+      height: 3px;
+      background: #00A0E6;
+      transform: rotate(-45deg);
+      transform-origin: left center;
+    }
+  </style>
+</head>
+<body class="bg-gray-50 text-so-black min-h-screen font-sans">
+
+  {% if request.session.get('user_id') %}
+  <nav class="bg-so-reflex shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
+      <div class="flex items-center gap-6">
+        <a href="/" class="flex items-center gap-3">
+          <img src="/static/images/logomark.png" alt="Salas O'Brien" class="h-8 w-auto" />
+          <div class="leading-tight">
+            <span class="text-white font-bold text-lg tracking-tight">ICPO</span>
+            <span class="text-so-impact text-xs block -mt-0.5">Proposal Platform</span>
+          </div>
+        </a>
+        <div class="hidden sm:flex items-center gap-1 ml-4">
+          <a href="/proposals" class="px-3 py-1.5 text-sm text-gray-300 hover:text-white hover:bg-white/10 rounded-md transition">Proposals</a>
+          <a href="/notifications" class="px-3 py-1.5 text-sm text-gray-300 hover:text-white hover:bg-white/10 rounded-md transition">Notifications</a>
+          {% if request.session.get('user_role') == 'admin' %}
+          <a href="/admin/scope-library" class="px-3 py-1.5 text-sm text-gray-300 hover:text-white hover:bg-white/10 rounded-md transition">Scope Library</a>
+          <a href="/admin/offices" class="px-3 py-1.5 text-sm text-gray-300 hover:text-white hover:bg-white/10 rounded-md transition">Offices</a>
+          <a href="/admin/clients" class="px-3 py-1.5 text-sm text-gray-300 hover:text-white hover:bg-white/10 rounded-md transition">Clients</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="flex items-center gap-4 text-sm">
+        <a href="/notifications" class="relative text-gray-300 hover:text-white transition" title="Notifications">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <span hx-get="/notifications/count" hx-trigger="load, every 30s" hx-swap="innerHTML"
+                class="absolute -top-1.5 -right-1.5 bg-so-orange text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center empty:hidden"></span>
+        </a>
+        <span class="text-white font-medium">{{ request.session.get('user_name') }}</span>
+        <span class="px-2 py-0.5 bg-so-impact/20 text-so-impact rounded text-xs font-medium">
+          {{ request.session.get('user_role') }}
+        </span>
+        <a href="/logout" class="text-gray-400 hover:text-so-orange transition text-xs">Logout</a>
+      </div>
+    </div>
+  </nav>
+  {% endif %}
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="border-t border-gray-200 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img src="/static/images/logomark.png" alt="" class="h-6 w-auto opacity-40" />
+        <span class="text-xs text-so-grey-2">Salas O'Brien® — Engineered for Impact®</span>
+      </div>
+      <span class="text-xs text-so-grey-5">ICPO v0.1</span>
+    </div>
+  </footer>
+
+</body>
+</html>

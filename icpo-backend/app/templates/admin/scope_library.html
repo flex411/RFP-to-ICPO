@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Scope library{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-so-reflex">Scope paragraph library</h1>
+    <div class="w-12 h-0.5 bg-so-impact mt-2"></div>
+  </div>
+</div>
+
+{# Discipline filter pills #}
+<div class="flex flex-wrap gap-2 mb-6">
+  <a href="/admin/scope-library"
+     class="px-3 py-1 rounded-full text-xs font-medium transition
+            {% if not active_discipline %}bg-so-impact text-white{% else %}bg-gray-100 text-so-grey-1 hover:bg-gray-200{% endif %}">
+    All
+  </a>
+  {% for d in disciplines %}
+  <a href="/admin/scope-library?discipline={{ d | urlencode }}"
+     class="px-3 py-1 rounded-full text-xs font-medium transition
+            {% if active_discipline == d %}bg-so-impact text-white{% else %}bg-gray-100 text-so-grey-1 hover:bg-gray-200{% endif %}">
+    {{ d }}
+  </a>
+  {% endfor %}
+</div>
+
+{# New paragraph form #}
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
+  <h2 class="text-sm font-bold text-so-reflex mb-3">Add new scope line</h2>
+  <form method="post" action="/admin/scope-library" class="space-y-3">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div>
+        <label class="block text-xs font-medium text-so-grey-3 mb-1">Discipline</label>
+        <select name="discipline" required
+                class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40">
+          {% for d in disciplines %}
+          <option value="{{ d }}">{{ d }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-so-grey-3 mb-1">Phase <span class="text-so-grey-4 font-normal">(e.g. Design, Construction Admin)</span></label>
+        <input type="text" name="title" required placeholder="Design"
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40" />
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-so-grey-3 mb-1">Scope line</label>
+      <input type="text" name="body_text" required placeholder="e.g. Coordinate MEP systems with structural design"
+             class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-so-impact/40" />
+    </div>
+    <div class="space-y-2">
+      <div>
+              <div class="flex items-end gap-3">
+        <label class="flex items-center gap-1 text-sm text-so-grey-1">
+          <input type="checkbox" name="is_default" value="true" checked class="rounded border-gray-300 text-so-impact focus:ring-so-impact" />
+          Default
+        </label>
+        <button type="submit"
+                class="px-4 py-2 bg-so-impact hover:bg-so-reflex text-white text-sm font-medium rounded-lg transition">
+          Add
+        </button>
+      </div>
+  </form>
+</div>
+
+{# Grouped paragraphs #}
+{% for discipline, phases in grouped.items() %}
+<div class="mb-8">
+  <h2 class="text-lg font-bold text-so-reflex mb-1">{{ discipline }}</h2>
+  <div class="w-10 h-0.5 bg-so-impact mb-3"></div>
+
+  {% for phase, paragraphs in phases.items() %}
+  <div class="mb-4">
+    <div class="flex items-center gap-2 mb-1">
+      <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-so-reflex/10 text-so-reflex uppercase tracking-wide">
+        {{ phase }}
+      </span>
+      <span class="text-[10px] text-so-grey-3">{{ paragraphs|length }} line{{ 's' if paragraphs|length != 1 }}</span>
+    </div>
+    <div class="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
+      <table class="w-full text-sm">
+        <tbody class="divide-y divide-gray-50">
+          {% for p in paragraphs %}
+          <tr id="row-{{ p.id }}">
+            <td class="px-3 py-2 text-so-grey-1 text-sm">
+              {{ p.body_text }}
+              {% if usage_counts.get(p.id, 0) > 0 %}
+              <span class="ml-1 inline-flex items-center px-1 py-0.5 rounded-full text-[9px] font-medium bg-so-impact/10 text-so-impact">
+                {{ usage_counts[p.id] }}×
+              </span>
+              {% endif %}
+            </td>
+            <td class="px-2 py-2 w-16 text-center align-top">
+              <form method="post" action="/admin/scope-library/{{ p.id }}/toggle" class="inline">
+                <button type="submit"
+                        class="px-2 py-0.5 rounded text-xs font-medium transition
+                               {% if p.is_default %}bg-so-green/10 text-so-green{% else %}bg-gray-100 text-so-grey-3{% endif %}">
+                  {% if p.is_default %}Yes{% else %}No{% endif %}
+                </button>
+              </form>
+            </td>
+            <td class="px-2 py-2 w-20 align-top">
+              <div class="flex items-center gap-2">
+                <button onclick="document.getElementById('edit-{{ p.id }}').classList.toggle('hidden')"
+                        class="text-xs text-so-impact hover:text-so-reflex transition">Edit</button>
+                <form method="post" action="/admin/scope-library/{{ p.id }}/delete" class="inline"
+                      onsubmit="return confirm('Delete this scope line?')">
+                  <button type="submit" class="text-xs text-red-500 hover:text-red-700 transition">Del</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          <tr id="edit-{{ p.id }}" class="hidden bg-gray-50">
+            <td colspan="3" class="px-3 py-3">
+              <form method="post" action="/admin/scope-library/{{ p.id }}/edit" class="flex gap-2 items-end">
+                <input type="hidden" name="discipline" value="{{ p.discipline }}" />
+                <div class="w-36">
+                  <label class="block text-[10px] text-so-grey-3 mb-1">Phase</label>
+                  <input type="text" name="title" value="{{ p.title }}" required
+                         class="w-full border border-gray-200 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-so-impact" />
+                </div>
+                <div class="flex-1">
+                  <label class="block text-[10px] text-so-grey-3 mb-1">Scope line</label>
+                  <input type="text" name="body_text" value="{{ p.body_text }}" required
+                         class="w-full border border-gray-200 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-so-impact" />
+                </div>
+                <button type="submit"
+                        class="px-3 py-1 bg-so-impact hover:bg-so-reflex text-white text-xs font-medium rounded transition">
+                  Save
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+
+
+{% endblock %}

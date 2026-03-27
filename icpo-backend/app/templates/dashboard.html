@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- Welcome header -->
+<div class="flex items-center justify-between mb-8">
+  <div>
+    <h1 class="text-2xl font-bold text-so-reflex">Dashboard</h1>
+    <div class="w-12 h-0.5 bg-so-impact mt-2"></div>
+  </div>
+  <a href="/proposals/new"
+     class="bg-so-impact hover:bg-so-reflex text-white font-bold px-5 py-2.5 rounded-lg text-sm transition-all shadow-md hover:shadow-lg flex items-center gap-2">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+    </svg>
+    New proposal
+  </a>
+</div>
+
+<!-- Stats cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+  <a href="/proposals" class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition group">
+    <div class="flex items-center justify-between mb-3">
+      <div class="text-xs text-so-impact font-bold uppercase tracking-wider">All proposals</div>
+      <div class="w-8 h-8 bg-so-impact/10 rounded-lg flex items-center justify-center">
+        <svg class="w-4 h-4 text-so-impact" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+      </div>
+    </div>
+    <div class="text-3xl font-bold text-so-reflex">{{ proposal_count }}</div>
+    <div class="text-xs text-so-grey-3 mt-1 group-hover:text-so-impact transition">View all →</div>
+  </a>
+
+  <a href="/proposals?status=draft" class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition group">
+    <div class="flex items-center justify-between mb-3">
+      <div class="text-xs text-so-impact font-bold uppercase tracking-wider">Drafts</div>
+      <div class="w-8 h-8 bg-so-impact/10 rounded-lg flex items-center justify-center">
+        <svg class="w-4 h-4 text-so-impact" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+        </svg>
+      </div>
+    </div>
+    <div class="text-3xl font-bold text-so-reflex">{{ draft_count }}</div>
+    <div class="text-xs text-so-grey-3 mt-1 group-hover:text-so-impact transition">In progress →</div>
+  </a>
+
+  <a href="/proposals?status=awarded" class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition group">
+    <div class="flex items-center justify-between mb-3">
+      <div class="text-xs text-so-green font-bold uppercase tracking-wider">Awarded</div>
+      <div class="w-8 h-8 bg-so-green/10 rounded-lg flex items-center justify-center">
+        <svg class="w-4 h-4 text-so-green" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </div>
+    </div>
+    <div class="text-3xl font-bold text-so-green">{{ awarded_count }}</div>
+    <div class="text-xs text-so-grey-3 mt-1 group-hover:text-so-green transition">View won →</div>
+  </a>
+
+  <a href="/proposals?status=sent_to_client" class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition group">
+    <div class="flex items-center justify-between mb-3">
+      <div class="text-xs font-bold uppercase tracking-wider" style="color: #582C83;">Pending</div>
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: rgba(88,44,131,0.1);">
+        <svg class="w-4 h-4" style="color: #582C83;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </div>
+    </div>
+    <div class="text-3xl font-bold" style="color: #582C83;">{{ sent_count }}</div>
+    <div class="text-xs text-so-grey-3 mt-1" style="">Awaiting response →</div>
+  </a>
+</div>
+
+<!-- Quick access -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+  <h2 class="text-sm font-bold text-so-grey-1 uppercase tracking-wider mb-4">Quick access</h2>
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <a href="/proposals/new" class="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition">
+      <div class="w-10 h-10 bg-so-impact/10 rounded-lg flex items-center justify-center">
+        <svg class="w-5 h-5 text-so-impact" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+      </div>
+      <div>
+        <div class="text-sm font-medium text-so-black">New proposal</div>
+        <div class="text-xs text-so-grey-3">Start a multi-discipline proposal</div>
+      </div>
+    </a>
+    <a href="/admin/scope-library" class="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition">
+      <div class="w-10 h-10 bg-so-mint/10 rounded-lg flex items-center justify-center">
+        <svg class="w-5 h-5 text-so-mint" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+        </svg>
+      </div>
+      <div>
+        <div class="text-sm font-medium text-so-black">Scope library</div>
+        <div class="text-xs text-so-grey-3">Manage standard paragraphs</div>
+      </div>
+    </a>
+    <a href="/notifications" class="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition">
+      <div class="w-10 h-10 bg-so-peach/10 rounded-lg flex items-center justify-center">
+        <svg class="w-5 h-5 text-so-peach" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+        </svg>
+      </div>
+      <div>
+        <div class="text-sm font-medium text-so-black">Notifications</div>
+        <div class="text-xs text-so-grey-3">Status updates and alerts</div>
+      </div>
+    </a>
+  </div>
+</div>
+{% endblock %}

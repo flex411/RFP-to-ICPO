@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Proposals{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-so-reflex">Proposals</h1>
+    <div class="w-12 h-0.5 bg-so-impact mt-2"></div>
+  </div>
+  <a href="/proposals/new"
+     class="inline-flex items-center px-4 py-2 bg-so-impact hover:bg-so-reflex text-white text-sm font-medium rounded-lg transition">
+    + New proposal
+  </a>
+</div>
+
+<!-- Status filter -->
+<div class="flex gap-2 mb-4 flex-wrap">
+  <a href="/proposals"
+     class="px-3 py-1 rounded-full text-xs font-medium transition
+            {% if not current_status %}bg-so-reflex text-white{% else %}bg-gray-100 text-so-grey-1 hover:bg-gray-200{% endif %}">
+    All
+  </a>
+  {% for s, label in [('draft','Draft'),('sent_to_client','Sent to client'),('awarded','Awarded'),('lost','Lost'),('no_go','No-go')] %}
+  <a href="/proposals?status={{ s }}"
+     class="px-3 py-1 rounded-full text-xs font-medium transition
+            {% if current_status == s %}bg-so-reflex text-white{% else %}bg-gray-100 text-so-grey-1 hover:bg-gray-200{% endif %}">
+    {{ label }}
+  </a>
+  {% endfor %}
+</div>
+
+<!-- Proposals table -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+  {% if proposals %}
+  <table class="w-full text-sm">
+    <thead>
+      <tr class="border-b border-gray-100 text-left text-xs text-so-grey-3 uppercase tracking-wide">
+        <th class="px-4 py-3">Title</th>
+        <th class="px-4 py-3">Client</th>
+        <th class="px-4 py-3">Lead office</th>
+        <th class="px-4 py-3">Status</th>
+        <th class="px-4 py-3">Updated</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-50">
+      {% for p in proposals %}
+      <tr class="hover:bg-gray-50 cursor-pointer" onclick="window.location='/proposals/{{ p.id }}'">
+        <td class="px-4 py-3 font-medium text-so-reflex">{{ p.title }}</td>
+        <td class="px-4 py-3 text-so-grey-1">{{ p.client_name or '—' }}</td>
+        <td class="px-4 py-3 text-so-grey-1">{{ p.lead_office.name if p.lead_office else '—' }}</td>
+        <td class="px-4 py-3">
+          {% set status_styles = {
+            'draft': 'bg-so-impact/10 text-so-impact',
+            'sent_to_client': 'bg-so-purple-light/10 text-so-purple-dark',
+            'awarded': 'bg-so-green/10 text-so-green',
+            'lost': 'bg-so-grey-2/10 text-so-grey-1',
+            'no_go': 'bg-so-orange/10 text-so-orange'
+          } %}
+          <span class="px-2 py-0.5 rounded text-xs font-medium {{ status_styles.get(p.status, '') }}">
+            {{ p.status | replace('_', ' ') | title }}
+          </span>
+        </td>
+        <td class="px-4 py-3 text-so-grey-2 text-xs">
+          {{ p.updated_at.strftime('%b %d, %Y') if p.updated_at else '—' }}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="p-12 text-center text-so-grey-2">
+    <p class="text-lg mb-2">No proposals yet</p>
+    <p class="text-sm">Create your first proposal to get started.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
