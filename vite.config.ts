@@ -28,5 +28,14 @@ export default defineConfig({
 	},
 	esbuild: {
 		pure: process.env.ENV === 'dev' ? [] : ['console.log', 'console.debug', 'console.error']
+	},
+	server: {
+		proxy: {
+			'/icpo-api': {
+				target: 'http://localhost:8099',
+				changeOrigin: true,
+				rewrite: (path) => path.replace(/^\/icpo-api/, ''),
+			}
+		}
 	}
 });
